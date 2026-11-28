@@ -18,7 +18,7 @@ Feel items from an agent playtest on 2026-11-25: RT by hand at 412px in id, then
   - Problem: accepting the Lurah SK queued 6 cards and notices within about 2 game weeks: the promotion, a combo, 2 buildings unlocked, Pak Camat's call and the Anggaran. The first minute of a new game shows 4 blocking cards: Cara main, the "Tempat dan alasan" tip, the Menara Wifi unlock and the combo tip.
   - Why: every card has the same weight, so the promotion is buried under routine news. B0 in GAME-DESIGN.md §8 asks for no popups in the first minute.
   - Suggested solution: after an SK, hold routine cards (unlocks, tips, board calls) for a few weeks or merge them into one "what's new" card. Turn unlocks into the BARU badge plus a toast instead of a blocking card. Measure with the timeline's popup events per band.
-  - `open · — · — · done when:` no band has more than 2 blocking cards in any 30 s at 1x, and B0 has none after Cara main.
+  - `claimed · Claude (sweep) · 2026-11-29 · done when:` no band has more than 2 blocking cards in any 30 s at 1x, and B0 has none after Cara main.
 
 - [ ] **The promotion has no visual payoff.**
   - Problem: "SK-mu: Pak Lurah!" uses the same cream card as a tip (#336 fixed the wording, not the moment). Accepting it cuts straight to another card while the map widens behind the dimmer.
@@ -31,12 +31,6 @@ Feel items from an agent playtest on 2026-11-25: RT by hand at 412px in id, then
   - Why: event cards are the game's main moments of choice. A dilemma with no cost is just a tap. This links to the late cash and Orang Dalam pile-up under the scorecard Fails item (rows 13 to 15).
   - Suggested solution: scale event option costs with the stage, or as a share of current stock, so each side costs about the same. Log the chosen side per bot as a check.
   - `open · — · — · done when:` in the timeline, no event option is picked by every climbing bot on every seed from the Kelurahan on.
-
-- [ ] **Road access is hard to read while placing.**
-  - Problem: a tile inside the starting road loop that looks next to the road was refused with "Belum ada jalan di samping petak ini", and rotating did not help. Before the first tap, the glowing valid tiles are very faint on the grass at 412px.
-  - Why: the first build is the first thing the player does (B0 asks for the first house by 30 s), and a refusal with no visible reason feels unfair.
-  - Suggested solution: make the valid-tile tint stronger, or outline the road edges a building can use. When a tile is refused, flash the nearest valid tile.
-  - `claimed · Claude (sweep) · 2026-11-28 · done when:` on a new game at 412px, the valid tiles can be told apart from the rest in a screenshot, and a refused tile points to a valid one.
 
 ### Later
 
@@ -65,6 +59,7 @@ Feel items from an agent playtest on 2026-11-25: RT by hand at 412px in id, then
 
 ## Done
 
+- [x] **Road access is hard to read while placing.** Free spots glow from the moment a building is in hand (before, only after the first tap); spots beside a connected road get a strong white tint, the rest stay faint; on a spot with no road the nearest road-fed spot pulses. #491, `decisions/road-access-tint.md`.
 - [x] **Big cash jumps have no explanation.** At the Kelurahan a chip shows the yearly Anggaran left and the weeks to December, and a tap gives the spend-or-shrink rule; the arrival pops at the Kantor. Coins flying into the money chip were left out; the chip meets the done-when. #489, `decisions/anggaran-chip.md`.
 - [x] **Funding a neighbour feels silent.** The Dana buttons show their price ("Dana ×6 · Rp 8,6jt"), and an RT's sheet shows the builds paid for and the speed-up after a tap. A build puff or pan on the map was left out; the sheet line meets the done-when. #486, `decisions/dana-shows-price.md`.
 - [x] **Small first-session friction.** With no save, Mulai goes straight to naming (2 taps to the map); Bangun is the primary button until the first build; build cards show weekly income, Popularitas or a warga icon for a draw. #487, `decisions/first-session-friction.md`.
