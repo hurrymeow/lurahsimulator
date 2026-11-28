@@ -6,6 +6,10 @@ import { picRow, STEPS, stepBody, stepHead } from './howto';
 const KEY = 'pakrt.tips';
 /** Real time between tips, so two never land back to back. ?debug skips it for tests. */
 const GAP_MS = 60_000;
+/** Real time after any card before a tip, so a tip never joins a pile of cards (the SK's). ?debug skips it. */
+const AFTER_CARD_MS = 30_000;
+/** No tip in the first minute at 1x (B0 in GAME-DESIGN.md §8: no popups then, past Cara main). 8s a week. */
+const FIRST_WEEKS = 8;
 const debug = new URLSearchParams(location.search).has('debug');
 
 interface TipState {
@@ -46,7 +50,9 @@ export function setupTips(app: App): void {
   let lastShown = 0;
   app.refreshers.push((a) => {
     if (!a.idle || coachActive()) return;
+    if (!debug && a.s.month < FIRST_WEEKS) return;
     if (!debug && lastShown && Date.now() - lastShown < GAP_MS) return;
+    if (!debug && a.lastCardAt && Date.now() - a.lastCardAt < AFTER_CARD_MS) return;
     const next = STEPS.find((s) => !s.basic && s.when && !st.seen.includes(s.id) && s.when(a.s));
     if (!next) return;
     st.seen.push(next.id);

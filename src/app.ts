@@ -35,7 +35,7 @@ import { areaScore } from './sim/ranking';
 import { openDistrict } from './ui/neighbours';
 import { closeSheet, openSheet, sheetOpen } from './ui/sheet';
 import { autoPauseStarted, showPausedBadge, simRunning, type PauseInputs } from './ui/autopause';
-import { canShowQueued, type PopupQueueState } from './ui/popupQueue';
+import { canShowQueued, cardsInWindow, cardStale, type PopupQueueState } from './ui/popupQueue';
 
 /** One tick, which is one week of game time (see sim/calendar.ts). */
 export const MONTH_MS = 8000;
@@ -95,6 +95,9 @@ export function inemHead(): HTMLElement {
 /** Buildings that sit idle with no connected road beside them, as `build.noRoad` says. */
 const needsRoadFor = (d: { id: string; scope?: string }): boolean => !FLAT.has(d.id) && !d.id.startsWith('kantor') && (d.scope ?? 'rt') === 'rt';
 
+/** Card pacing is on except under ?debug (tests). */
+const PACE_CARDS = typeof location === 'undefined' || !new URLSearchParams(location.search).has('debug');
+
 export class App {
   s: GameState;
   settings: Settings;
@@ -106,7 +109,12 @@ export class App {
   private last = performance.now();
   /** True on the previous frame, so the first auto-paused frame can reset the partial month. */
   private wasRunning = false;
-  private modalQueue: (Notice & { fanfare?: boolean })[] = [];
+  /** `asked`: the player tapped for it (the SK pill, install help), so it skips the card pacing. */
+  private modalQueue: (Notice & { fanfare?: boolean; asked?: boolean; at?: number })[] = [];
+  /** When the last card was dismissed (Date.now()), so a tip does not follow straight on (decisions/popup-pileup.md). */
+  lastCardAt = 0;
+  /** The game week each queued card or event card showed in, for the pacing gate. */
+  private cardWeeks: number[] = [];
   /** Last pointer or key input, so a queued popup never appears under a tap. */
   private lastInputAt = 0;
   log: Notice[] = [];
@@ -183,7 +191,11 @@ export class App {
     // steal that tap. Nothing is lost: the queue is checked every frame.
     // This is the only place a queued popup or event card appears.
     const modalEl = document.getElementById('modal');
+    // A card that waited out the pacing too long is stale news: it toasts instead (it is already in the Log).
+    // The SK and the player's own taps always show as cards.
+    while (PACE_CARDS && this.modalQueue[0] && !this.modalQueue[0].asked && !this.modalQueue[0].sk && cardStale(this.modalQueue[0].at, this.s.month)) this.notice(this.modalQueue.shift()!, true);
     if (modalEl && this.canShowQueued()) {
+      if (!this.modalQueue[0]?.asked && (this.modalQueue.length > 0 || this.s.pendingEvent)) this.cardWeeks = [...this.cardWeeks.slice(-4), this.s.month];
       if (this.modalQueue.length > 0) this.showModal();
       else if (this.s.pendingEvent) this.showEvent();
       // 17 Agustus: the day screen opens at a quiet moment, like an event card.
@@ -242,7 +254,9 @@ export class App {
       } else if (f.kind === 'first') {
         this.celebrate(f.what, f.x ?? Math.floor(RT_W / 2), f.y ?? Math.floor(RT_H / 2));
       } else if (f.kind === 'notice') {
-        if (f.fanfare) this.view.pulse();
+        if (f.fanfare || f.chime) this.view.pulse();
+        // A chime is fanfare without a card (UI.md rule 11): the sound and the pulse, then a toast.
+        if (f.chime) audio.play('fanfare');
         if (f.fanfare || f.card) this.modal(f.pics?.length ? { ...f, head: comboPics(f.pics) } : f);
         else this.notice(f);
       } else if (f.kind === 'report') {
@@ -456,8 +470,8 @@ export class App {
     this.haptic(ms);
   }
 
-  notice(n: Notice): void {
-    this.log.unshift(n);
+  notice(n: Notice, logged = false): void {
+    if (!logged) this.log.unshift(n);
     this.log.length = Math.min(this.log.length, 40);
     const ticker = document.getElementById('ticker')!;
     const [title, body] = toastParts(n.title, n.body);
@@ -485,9 +499,9 @@ export class App {
   }
 
   /** Important message. Pauses the game until tapped. Never advances on a timer. */
-  modal(n: Notice & { fanfare?: boolean }): void {
+  modal(n: Notice & { fanfare?: boolean; asked?: boolean }): void {
     this.log.unshift(n);
-    this.modalQueue.push(n);
+    this.modalQueue.push({ ...n, at: this.s.month });
     // Queued only, never shown here: the frame loop shows it at a quiet
     // moment, so a tap in progress is never stolen by a new card.
   }
@@ -501,6 +515,8 @@ export class App {
       // The home screen is removed from the DOM once the game starts, so a missing element means closed.
       homeOpen: !!document.getElementById('home') && !document.getElementById('home')!.hidden,
       howtoOpen: !!document.getElementById('howto') && !document.getElementById('howto')!.hidden,
+      // At most 2 cards in any 30 s at 1x; more wait their turn in game time. Off under ?debug, so e2e taps straight through.
+      recentCards: PACE_CARDS && !this.modalQueue[0]?.asked ? cardsInWindow(this.cardWeeks, this.s.month) : undefined,
     };
     return canShowQueued(Date.now(), this.lastInputAt, state);
   }
@@ -545,6 +561,7 @@ export class App {
     }
     el.onclick = () => {
       this.modalQueue.shift();
+      this.lastCardAt = Date.now();
       // Hide at once, so the dismiss tap gets instant feedback. The next
       // queued card waits for the frame loop's quiet moment, at least
       // 500ms after this tap, instead of landing on the player's next tap.
@@ -562,7 +579,7 @@ export class App {
   showSK(): void {
     if (this.s.stage.sk !== 'offered' || !canPromote(this.s)) return;
     const n = skNotice(this.s);
-    if (n.kind === 'notice') this.modal(n);
+    if (n.kind === 'notice') this.modal({ ...n, asked: true });
   }
 
   /** A card's button to a Menu panel. The tap also dismisses the card (it bubbles to the card's own handler). */

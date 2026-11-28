@@ -194,7 +194,8 @@ export function stageSystem(s: GameState, fx: Fx): void {
   for (const unlock of star.unlocks) if (!s.unlocked.includes(unlock)) s.unlocked.push(unlock);
   for (const [res, v] of Object.entries(star.reward ?? {})) gain(s, fx, res as 'sabar', v as number);
   const opens = star.unlocks.map((u) => bName(def(u))).join(', ');
-  fx.push({ kind: 'notice', title: t('sim.starTitle', { stars, title: stageTitle(id, stars) }), body: opens ? t('sim.starBody', { list: opens }) : t('sim.starBodyNone'), tone: 'good', fanfare: true });
+  fx.push({ kind: 'notice', title: t('sim.starTitle', { stars, title: stageTitle(id, stars) }), body: opens ? t('sim.starBody', { list: opens }) : t('sim.starBodyNone'), tone: 'good', ...(stars === 3 && stageDef(id).next ? { chime: true } : { fanfare: true }) });
+  // The third star chimes: the SK card that follows is its payoff, so two cards do not land together (decisions/popup-pileup.md).
   first(s, fx, 'star');
   if (stars === 3 && stageDef(id).next) {
     s.stage.sk = 'offered';

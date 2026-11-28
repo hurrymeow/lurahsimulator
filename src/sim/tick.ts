@@ -226,10 +226,12 @@ export function checkUnlocks(s: GameState, fx: Fx): void {
   if (!opened.length) return;
   if (opened.length === 1) {
     const d = opened[0];
-    fx.push({ kind: 'notice', title: t('sim.unlockedTitle', { name: bName(d) }), body: bBlurb(d), tone: 'good', fanfare: true });
+    // A routine unlock chimes and toasts; the Build button's NEW tag is its lasting badge. A blocking card here piled up
+    // with the SK's own cards (playtest 2026-11-25; decisions/popup-pileup.md).
+    fx.push({ kind: 'notice', title: t('sim.unlockedTitle', { name: bName(d) }), body: bBlurb(d), tone: 'good', chime: true });
     return;
   }
-  fx.push({ kind: 'notice', title: t('sim.unlockedManyTitle', { n: opened.length }), body: t('sim.unlockedManyBody'), tone: 'good', fanfare: true });
+  fx.push({ kind: 'notice', title: t('sim.unlockedManyTitle', { n: opened.length }), body: t('sim.unlockedManyBody'), tone: 'good', chime: true });
 }
 
 /** A calm village settles back toward a floor. Bad choices slow you down, they never trap you at zero. */

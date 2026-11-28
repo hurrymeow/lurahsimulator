@@ -1669,7 +1669,7 @@ test.describe('stars', () => {
     await expectLegible(page, 'star checklist');
   });
 
-  test('earning a star plays a message, then the SK at 3 stars can be declined and asked for again', async ({ page }) => {
+  test('the third star chimes as a toast, then the SK card at 3 stars can be declined and asked for again', async ({ page }) => {
     await start(page);
     await dismissModals(page);
     await page.evaluate(() => {
@@ -1682,7 +1682,10 @@ test.describe('stars', () => {
       for (let i = 0; i < 55; i++) s.residents.push({ ...r, id: 500 + i });
       (window as unknown as { pakrt: any }).pakrt.runTick();
     });
-    await expect(page.locator('#modal .card.fanfare').first()).toContainText('3★');
+    // The star toasts; the SK is the one card (decisions/popup-pileup.md).
+    // Later toasts in the same tick can overwrite the ticker, so read the Log it went to.
+    expect(await page.evaluate(() => (window as unknown as { pakrt: any }).pakrt.log.some((n: { title: string }) => n.title.includes('3★')))).toBe(true);
+    await expect(page.locator('#modal .card.fanfare h2')).toHaveText(lang() === 'en' ? 'Your SK: Pak RW!' : 'SK-mu: Pak RW!');
     await dismissModals(page);
     await page.locator('#menu-btn').click();
     await page.locator('#stage-btn').click();
