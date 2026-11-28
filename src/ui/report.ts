@@ -2,6 +2,7 @@ import { bName, t, type Key } from '../i18n';
 import { rupiah } from '../format';
 import { RES_VAR } from '../render/map';
 import { iconURL } from '../render/sprites';
+import { RIVAL_NAMES } from '../data/ranking';
 import { def } from '../sim/content';
 import { nextStarChecklist, stageTitle, starsOf } from '../sim/stages';
 import type { GameState, QuarterReport, ResourceId } from '../sim/types';
@@ -37,6 +38,9 @@ export function reportExtra(s: GameState, r: QuarterReport): { title: string; bo
     h('span', { 'aria-label': t('stage.aria', { title: stageTitle(s.stage.current, stars), n: stars }) }, `${stageTitle(s.stage.current, stars)} ${starRow(stars)}`),
     open ? h('div', {}, t('stage.next', { goal: open.text })) : null,
   ));
+  // The quarter's ranking result chimes as a toast; the report card keeps it (decisions/popup-pileup.md).
+  const rank = s.ranking.at(-1);
+  if (rank) rows.push(h('div', { class: 'outcome-mod' }, t(rank.won ? 'sim.rankWinTitle' : 'sim.rankLoseTitle', { year: rank.year, rival: RIVAL_NAMES[rank.tier ?? 'rt'] }), ` · ${rank.us}–${rank.them}`));
   const bonus = Object.entries(r.bonus) as [ResourceId, number][];
   if (bonus.length) rows.push(h('div', { class: 'outcome-mod' }, `${t('report.bonus')}: ${bonus.map(([id, v]) => `${t(`res.${id}` as Key)} +${v}`).join(', ')}`));
   return { title: t('report.title', { n: r.n }), body: t(`report.line.${r.grade}` as Key), extra: h('div', { class: 'outcome-list' }, ...rows) };

@@ -54,7 +54,7 @@ $('place-rot').addEventListener('click', () => app.rotatePlacing());
 $('place-ok').addEventListener('click', () => app.confirmPlace());
 $('scrim').addEventListener('click', scrimTap);
 
-setupInstall(installBtn, (text) => app.modal({ title: t('install.title'), body: text, tone: 'info' }));
+setupInstall(installBtn, (text) => app.modal({ title: t('install.title'), body: text, tone: 'info', asked: true }));
 app.refresh();
 setupGoal(app);
 setupCoach(app);
@@ -62,7 +62,7 @@ setupConsole(app);
 observeStatIcons();
 // Second install button on the home screen. Hidden when installed or not offered.
 const homeInstall = h('button', { class: 'btn home-install', id: 'home-install', hidden: true }, t('menu.install'));
-setupInstall(homeInstall, (text) => app.modal({ title: t('install.title'), body: text, tone: 'info' }));
+setupInstall(homeInstall, (text) => app.modal({ title: t('install.title'), body: text, tone: 'info', asked: true }));
 // A waiting version: a full-screen card on the home screen only, and during play a dot on Menu and an Update tile in it.
 const updateButton = h('button', { class: 'btn btn-primary', id: 'update-go' }, t('update.go'));
 const updateScreen = h('div', { id: 'update-screen', class: 'update-screen', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'update-title', hidden: true },

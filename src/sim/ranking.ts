@@ -73,7 +73,8 @@ export function yearlyRanking(s: GameState, fx: Fx, year: number): void {
     gain(s, fx, 'sabar', WIN.sabar, hq);
     gain(s, fx, 'orangDalam', WIN.orangDalam);
     addEmas(s, WIN.emas);
-    fx.push({ kind: 'notice', title: t('sim.rankWinTitle', { year, rival: RIVAL_NAME }), body: t('sim.rankWinBody', { us, them, sabar: WIN.sabar, od: WIN.orangDalam, emas: WIN.emas }), tone: 'good', fanfare: true });
+    fx.push({ kind: 'notice', title: t('sim.rankWinTitle', { year, rival: RIVAL_NAME }), body: t('sim.rankWinBody', { us, them, sabar: WIN.sabar, od: WIN.orangDalam, emas: WIN.emas }), tone: 'good', chime: true });
+    // A chime, not a card: the quarterly report card names the result (decisions/popup-pileup.md).
   } else {
     gain(s, fx, 'sabar', LOSE.sabar, hq);
     fx.push({ kind: 'notice', title: t('sim.rankLoseTitle', { year, rival: RIVAL_NAME }), body: t('sim.rankLoseBody', { us, them, sabar: LOSE.sabar }), tone: 'bad' });

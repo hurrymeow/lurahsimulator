@@ -78,6 +78,8 @@ export type TLEvent =
   | { t: number; kind: 'resident' }
   | { t: number; kind: 'built'; id: string }
   | { t: number; kind: 'job' | 'level' | 'report' }
+  /** A notice that shows as a blocking card (fanfare or card), from the tick or the bot's own action (an SK). */
+  | { t: number; kind: 'card'; id: string }
   | { t: number; kind: 'goal' }
   | { t: number; kind: 'step' }
   | { t: number; kind: 'drop'; res: 'sabar'; amount: number; cause: boolean }
@@ -688,6 +690,8 @@ export function runBot(bot: BotId, seed: number, ticks: number, opts: RunOpts = 
         else if (e.kind === 'level') events.push({ t, kind: 'level' });
         else if (e.kind === 'report') events.push({ t, kind: 'report' });
       }
+      // Blocking cards, for the popup pile-up check (decisions/popup-pileup.md): the tick's and the bot's own (an SK).
+      for (const e of c.fx) if (e.kind === 'notice' && (e.fanfare || e.card)) events.push({ t, kind: 'card', id: e.title });
       // Item 24: the old map keeps paying. Sum the weekly income of the buildings that stood at the promotion and still stand.
       for (const o of oldMap) {
         if (o.due !== t) continue;
