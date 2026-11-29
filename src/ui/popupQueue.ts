@@ -7,6 +7,8 @@ export interface PopupQueueState {
   placing: boolean;
   homeOpen: boolean;
   howtoOpen: boolean;
+  /** The SK's own beat is playing (src/ui/promoBeat.ts): nothing lands on it. */
+  beat?: boolean;
   /** Cards shown in the last CARD_WINDOW_WEEKS of game time. Absent: no pacing (?debug, so tests tap straight through). */
   recentCards?: number;
 }
@@ -39,6 +41,7 @@ export function canShowQueued(now: number, lastInputAt: number, s: PopupQueueSta
     !s.placing &&
     !s.homeOpen &&
     !s.howtoOpen &&
+    !s.beat &&
     (s.recentCards ?? 0) < CARD_MAX &&
     now - lastInputAt >= POPUP_IDLE_MS
   );

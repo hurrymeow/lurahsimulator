@@ -552,6 +552,8 @@ export const ID: Record<Key, string> = {
   'modal.open': 'Buka {panel}',
   'back.again': 'Tekan kembali sekali lagi untuk keluar.',
   'modal.tap': 'Ketuk untuk lanjut',
+  'promo.letter': 'Surat Keputusan',
+  'promo.stamp': 'SAH',
   'name.begin': 'Mulai',
   'name.bu': 'Bu',
   'name.dice': 'Acak',
