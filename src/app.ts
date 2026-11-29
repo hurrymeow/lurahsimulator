@@ -18,7 +18,7 @@ import { buildsInLine, keepsPlacing, linePath, placeLine, type LineTile } from '
 import { lotAt } from './sim/area';
 import { promote } from './sim/grow';
 import { CELL_H, CELL_W, GRID_H, GRID_W, RT_H, RT_W, type FirstKind } from './sim/types';
-import { acceptSK, canPromote, currentStage, skNotice } from './sim/stages';
+import { acceptSK, canPromote, currentStage, skNotice, stageTitle } from './sim/stages';
 import { deserialize, serialize } from './sim/save';
 import { attractTarget, buildCost, buildingAt, byUid, newGame, population, housing, sizeOf } from './sim/state';
 import { tick } from './sim/tick';
@@ -35,6 +35,7 @@ import { areaScore } from './sim/ranking';
 import { openDistrict } from './ui/neighbours';
 import { closeSheet, openSheet, sheetOpen } from './ui/sheet';
 import { autoPauseStarted, showPausedBadge, simRunning, type PauseInputs } from './ui/autopause';
+import { beatActive, playPromoBeat } from './ui/promoBeat';
 import { canShowQueued, cardsInWindow, cardStale, type PopupQueueState } from './ui/popupQueue';
 
 /** One tick, which is one week of game time (see sim/calendar.ts). */
@@ -96,6 +97,7 @@ export function inemHead(): HTMLElement {
 const needsRoadFor = (d: { id: string; scope?: string }): boolean => !FLAT.has(d.id) && !d.id.startsWith('kantor') && (d.scope ?? 'rt') === 'rt';
 
 /** Card pacing is on except under ?debug (tests). */
+const PLAY_BEAT = typeof location === 'undefined' || !new URLSearchParams(location.search).has('debug') || new URLSearchParams(location.search).has('beat');
 const PACE_CARDS = typeof location === 'undefined' || !new URLSearchParams(location.search).has('debug');
 
 export class App {
@@ -404,11 +406,34 @@ export class App {
   /** The player accepts the SK: the stage rises and the map grows. */
   accept(path?: 'kelurahan'): void {
     const fx: SimEffect[] = [];
+    const scale = this.view.scale;
     if (!acceptSK(this.s, fx, path)) return;
     this.view.regrid();
+    // The grown map opens at the old zoom, so the beat's pull-back shows it widen.
+    if (PLAY_BEAT && this.view.effects && scale > this.view.scale) this.view.zoomBy(scale - this.view.scale);
     this.handleFx(fx);
     this.save();
     this.refresh();
+    this.promoBeat();
+  }
+
+  /** The SK's own beat: stamp, pull-back over the grown map, then the post's name pops on the goal pill. Cards wait for it. */
+  private promoBeat(): void {
+    const pop = () => {
+      const goal = document.getElementById('goal');
+      goal?.classList.remove('promo-pop');
+      void goal?.offsetWidth;
+      goal?.classList.add('promo-pop');
+      this.refresh();
+    };
+    // ?debug skips the beat so the e2e suite taps straight on; ?debug&beat turns it back on for its own test.
+    if (!PLAY_BEAT) return pop();
+    playPromoBeat(stageTitle(this.s.stage.current, 0), {
+      zoomOut: () => this.view.zoomBy(-1),
+      hit: () => { this.haptic([40, 30, 60]); audio.play('fanfare'); },
+      effects: this.view.effects,
+      done: pop,
+    });
   }
 
   /** The stage rises: the map grows and the new cells fill with AI RTs. */
@@ -516,6 +541,7 @@ export class App {
       homeOpen: !!document.getElementById('home') && !document.getElementById('home')!.hidden,
       howtoOpen: !!document.getElementById('howto') && !document.getElementById('howto')!.hidden,
       // At most 2 cards in any 30 s at 1x; more wait their turn in game time. Off under ?debug, so e2e taps straight through.
+      beat: beatActive(),
       recentCards: PACE_CARDS && !this.modalQueue[0]?.asked ? cardsInWindow(this.cardWeeks, this.s.month) : undefined,
     };
     return canShowQueued(Date.now(), this.lastInputAt, state);

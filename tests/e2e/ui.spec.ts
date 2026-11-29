@@ -2292,6 +2292,54 @@ test.describe('RW stage', () => {
     expect(await page.evaluate(() => (window as unknown as { pakrt: any }).pakrt.s.stage.current)).toBe('rw');
   });
 
+  test('accepting the SK plays its own beat: the stamp lands, the camera pulls back, and no card shows until it ends', async ({ page }) => {
+    await page.goto(`/?debug&beat&lang=${lang()}`);
+    await passHome(page);
+    await dismissModals(page);
+    await seed(page);
+    await page.evaluate(() => {
+      const app = (window as unknown as { pakrt: any }).pakrt;
+      app.speed = 0;
+      app.s.stage.stars.rt = 3;
+      app.s.stage.sk = 'offered';
+      app.showSK();
+    });
+    await page.locator('#sk-accept-card').click();
+    const beat = page.locator('#promo-beat');
+    await expect(beat).toBeVisible();
+    await expect(beat.locator('.promo-sk-title')).toHaveText('Pak RW');
+    await expect(beat.locator('.promo-stamp')).toHaveText(lang() === 'en' ? 'APPROVED' : 'SAH');
+    // The stamp has landed: measure the letter while no card covers it.
+    await page.waitForTimeout(600);
+    await expectLegible(page, 'SK beat');
+    await expect(page.locator('#modal')).toBeHidden();
+    // The beat ends on its own; then the promotion's card may show.
+    await expect(beat).toHaveCount(0, { timeout: 5000 });
+    // The camera pulled back to the overview of the grown map.
+    expect(await page.evaluate(() => (window as unknown as { pakrt: any }).pakrt.view.scale)).toBe(1);
+    await expect(page.locator('#modal .card.fanfare')).toBeVisible();
+    await dismissModals(page);
+    expect(await page.evaluate(() => (window as unknown as { pakrt: any }).pakrt.s.stage.current)).toBe('rw');
+  });
+
+  test('a tap skips the SK beat', async ({ page }) => {
+    await page.goto(`/?debug&beat&lang=${lang()}`);
+    await passHome(page);
+    await dismissModals(page);
+    await seed(page);
+    await page.evaluate(() => {
+      const app = (window as unknown as { pakrt: any }).pakrt;
+      app.speed = 0;
+      app.s.stage.stars.rt = 3;
+      app.s.stage.sk = 'offered';
+      app.showSK();
+    });
+    await page.locator('#sk-accept-card').click();
+    await page.locator('#promo-beat').click();
+    await expect(page.locator('#promo-beat')).toHaveCount(0);
+    await expect(page.locator('#modal .card.fanfare')).toBeVisible();
+  });
+
   test('the SK opens a playable RW, and its panels list the RW content legibly', async ({ page }) => {
     await start(page);
     await dismissModals(page);

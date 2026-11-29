@@ -551,6 +551,8 @@ export const EN = {
   'modal.open': 'Open {panel}',
   'back.again': 'Press back again to leave.',
   'modal.tap': 'Tap to continue',
+  'promo.letter': 'Letter of Appointment',
+  'promo.stamp': 'APPROVED',
   'name.begin': 'Start',
   'name.bu': 'Bu',
   'name.dice': 'Random',
