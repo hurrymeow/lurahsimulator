@@ -14,17 +14,11 @@ Ranked 2026-11-01: Now, Next, Later, top first within a tier. Rank by player pai
 
 Feel items from an agent playtest on 2026-11-25: RT by hand at 412px in id, then the `rw` and `kec` seeds through `pakrt.loadSeed` (`?debug`). Audio was not heard. Fun that works and should be kept: the map filling up, the satire lines, combos with the 0/24 book, the spend-or-shrink Anggaran, the map widening at each promotion, naming the pejabat and kampung.
 
-- [ ] **Popups pile up at the big beats.**
-  - Problem: accepting the Lurah SK queued 6 cards and notices within about 2 game weeks: the promotion, a combo, 2 buildings unlocked, Pak Camat's call and the Anggaran. The first minute of a new game shows 4 blocking cards: Cara main, the "Tempat dan alasan" tip, the Menara Wifi unlock and the combo tip.
-  - Why: every card has the same weight, so the promotion is buried under routine news. B0 in GAME-DESIGN.md §8 asks for no popups in the first minute.
-  - Suggested solution: after an SK, hold routine cards (unlocks, tips, board calls) for a few weeks or merge them into one "what's new" card. Turn unlocks into the BARU badge plus a toast instead of a blocking card. Measure with the timeline's popup events per band.
-  - `claimed · Claude (sweep) · 2026-11-29 · done when:` no band has more than 2 blocking cards in any 30 s at 1x, and B0 has none after Cara main.
-
 - [ ] **The promotion has no visual payoff.**
   - Problem: "SK-mu: Pak Lurah!" uses the same cream card as a tip (#336 fixed the wording, not the moment). Accepting it cuts straight to another card while the map widens behind the dimmer.
   - Why: the promotion is the biggest reward in Act 1. Kairosoft gives its rank-ups a screen of their own.
   - Suggested solution: a stamp slams onto the SK, the camera pulls back over the new map before any other card shows, then the new post's name appears on the HUD. Use the existing `fanfare` sound and `fx.ts`, and skip the motion when effects are off.
-  - `open · — · — · done when:` each SK has its own animated beat, and no card shows until it ends.
+  - `claimed · Claude (sweep) · 2026-11-29 · done when:` each SK has its own animated beat, and no card shows until it ends.
 
 - [ ] **Late event choices cost nothing.**
   - Problem: on the `kec` seed with 113 Orang Inside, the Inspeksi Ketertiban option cost 1 Orang Inside. Padam offered "wait" (−3 Popularitas, income x0.85 for 2 weeks) against a genset at Rp 16jt, so one side is always obviously right.
@@ -33,6 +27,13 @@ Feel items from an agent playtest on 2026-11-25: RT by hand at 412px in id, then
   - `open · — · — · done when:` in the timeline, no event option is picked by every climbing bot on every seed from the Kelurahan on.
 
 ### Later
+
+- [ ] **Too many blocking cards for target 6 over a whole run.**
+  - Problem: since #494 the queue shows at most 2 cards in 4 game weeks, but a run still makes about 150 cards in 420 weeks (0.37 a week). GAME-DESIGN.md §3 target 6 ("at most 2 popups per minute, never two within 20 s") would allow 0.27 a week if it counted every card; it is asserted only for random events (`EVENT_CLEAR`). The queue drains by waiting up to 8 weeks, and 0 to 7 cards a run turn into toasts.
+  - Why: cards that wait read as stale news, and the pace cap is the only thing holding the line.
+  - Suggested solution: fewer cards, not more pacing. For example a report card every other quarter, or combos as chimes after the first few. Count cards per minute with the timeline's `card`, `popup` and `report` events.
+  - Source: `decisions/popup-pileup.md` (Not fixed).
+  - `open · — · — · done when:` a run makes at most 0.27 blocking cards a week, or target 6 has a recorded scope.
 
 - [ ] **Fix the remaining scorecard Fails that have a clear cause.**
   - Problem: the scorecard of 2026-11-04 reads 3 Pass, 14 Fail, 10 Unknown. Still failing with a cause: Viral pinned at 100 from B2 on (5, claimed: #319 adds a soft cap; B0 and B1 sit at 0 before any Viral source), goal gaps over the band (7, 10), novelty gaps (11), one reward kind per star (12), cash piles up for up to 52 min with no late sink (14), income outruns costs (15), Pencitraan never reaching Kel 1★ (17), Hint reader finds only 41% of combos (21, bar 65 to 85%). Kelurahan 2★ and 3★ still miss the goal-gap limit by 40 to 136 s (`decisions/second-rt-load.md`, cause not traced).
@@ -59,6 +60,7 @@ Feel items from an agent playtest on 2026-11-25: RT by hand at 412px in id, then
 
 ## Done
 
+- [x] **Popups pile up at the big beats.** Routine unlocks, the ranking win (its result now in the report card) and the third star chime and toast; the queue shows at most 2 cards in 4 game weeks, none before week 8, and toasts a card that waited over 8 weeks; tips wait 30 s after a card. Bots, seeds 1 to 6: worst 30 s 9 to 11 cards before, at most 2 after, none in B0. #494, `decisions/popup-pileup.md`.
 - [x] **Road access is hard to read while placing.** Free spots glow from the moment a building is in hand (before, only after the first tap); spots beside a connected road get a strong white tint, the rest stay faint; on a spot with no road the nearest road-fed spot pulses. #491, `decisions/road-access-tint.md`.
 - [x] **Big cash jumps have no explanation.** At the Kelurahan a chip shows the yearly Anggaran left and the weeks to December, and a tap gives the spend-or-shrink rule; the arrival pops at the Kantor. Coins flying into the money chip were left out; the chip meets the done-when. #489, `decisions/anggaran-chip.md`.
 - [x] **Funding a neighbour feels silent.** The Dana buttons show their price ("Dana ×6 · Rp 8,6jt"), and an RT's sheet shows the builds paid for and the speed-up after a tap. A build puff or pan on the map was left out; the sheet line meets the done-when. #486, `decisions/dana-shows-price.md`.
