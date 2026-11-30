@@ -14,17 +14,11 @@ Ranked 2026-11-01: Now, Next, Later, top first within a tier. Rank by player pai
 
 Feel items from an agent playtest on 2026-11-25: RT by hand at 412px in id, then the `rw` and `kec` seeds through `pakrt.loadSeed` (`?debug`). Audio was not heard. Fun that works and should be kept: the map filling up, the satire lines, combos with the 0/24 book, the spend-or-shrink Anggaran, the map widening at each promotion, naming the pejabat and kampung.
 
-- [ ] **The promotion has no visual payoff.**
-  - Problem: "SK-mu: Pak Lurah!" uses the same cream card as a tip (#336 fixed the wording, not the moment). Accepting it cuts straight to another card while the map widens behind the dimmer.
-  - Why: the promotion is the biggest reward in Act 1. Kairosoft gives its rank-ups a screen of their own.
-  - Suggested solution: a stamp slams onto the SK, the camera pulls back over the new map before any other card shows, then the new post's name appears on the HUD. Use the existing `fanfare` sound and `fx.ts`, and skip the motion when effects are off.
-  - `claimed · Claude (sweep) · 2026-11-29 · done when:` each SK has its own animated beat, and no card shows until it ends.
-
 - [ ] **Late event choices cost nothing.**
   - Problem: on the `kec` seed with 113 Orang Inside, the Inspeksi Ketertiban option cost 1 Orang Inside. Padam offered "wait" (−3 Popularitas, income x0.85 for 2 weeks) against a genset at Rp 16jt, so one side is always obviously right.
   - Why: event cards are the game's main moments of choice. A dilemma with no cost is just a tap. This links to the late cash and Orang Dalam pile-up under the scorecard Fails item (rows 13 to 15).
   - Suggested solution: scale event option costs with the stage, or as a share of current stock, so each side costs about the same. Log the chosen side per bot as a check.
-  - `open · — · — · done when:` in the timeline, no event option is picked by every climbing bot on every seed from the Kelurahan on.
+  - `claimed · Claude (sweep) · 2026-11-30 · done when:` in the timeline, no event option is picked by every climbing bot on every seed from the Kelurahan on.
 
 ### Later
 
@@ -60,6 +54,7 @@ Feel items from an agent playtest on 2026-11-25: RT by hand at 412px in id, then
 
 ## Done
 
+- [x] **The promotion has no visual payoff.** Accepting an SK plays its own 2.6 s beat: the Surat Keputusan drops in, a SAH stamp lands with the fanfare, the camera pulls back from the old zoom over the grown map, then the goal pill pops. No card shows until it ends; a tap skips it; effects off shows it still. The beat does not point at the new land yet (Not fixed in the decision). #496, `decisions/promotion-beat.md`.
 - [x] **Popups pile up at the big beats.** Routine unlocks, the ranking win (its result now in the report card) and the third star chime and toast; the queue shows at most 2 cards in 4 game weeks, none before week 8, and toasts a card that waited over 8 weeks; tips wait 30 s after a card. Bots, seeds 1 to 6: worst 30 s 9 to 11 cards before, at most 2 after, none in B0. #494, `decisions/popup-pileup.md`.
 - [x] **Road access is hard to read while placing.** Free spots glow from the moment a building is in hand (before, only after the first tap); spots beside a connected road get a strong white tint, the rest stay faint; on a spot with no road the nearest road-fed spot pulses. #491, `decisions/road-access-tint.md`.
 - [x] **Big cash jumps have no explanation.** At the Kelurahan a chip shows the yearly Anggaran left and the weeks to December, and a tap gives the spend-or-shrink rule; the arrival pops at the Kantor. Coins flying into the money chip were left out; the chip meets the done-when. #489, `decisions/anggaran-chip.md`.
