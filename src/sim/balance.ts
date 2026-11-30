@@ -127,3 +127,15 @@ export const DECOR_CAP = 0.6;
 
 /** Most tukang that speed up construction. Each one adds a quarter more progress a month. */
 export const TUKANG_MAX = 3;
+
+/**
+ * The least a paid event option costs at each stage: `months` of net income for a Rupiah price, and `od` times the listed
+ * Orang Inside. Event prices were set for the RT, so from the Kelurahan on the paid side cost 0.02 to 0.3 months of income
+ * or 1 Orang Inside out of 50 to 75, and was always the obvious pick (decisions/late-event-costs.md).
+ */
+export const EVENT_STAGE_COST: Record<'rt' | 'rw' | 'kelurahan' | 'kecamatan', { months: number; od: number }> = {
+  rt: { months: 0, od: 1 },
+  rw: { months: 0, od: 1 },
+  kelurahan: { months: 0.3, od: 3 },
+  kecamatan: { months: 0.4, od: 4 },
+};
