@@ -35,7 +35,7 @@ Nine player types, seeds 1 to 6, main against the branch: every star lands on th
 
 ## The done-when, as written
 
-The bots answer events by fixed policy: seven types always take the free first option, and the safety bot takes the dearest option it can afford. So "no option is picked by every climbing bot on every seed" holds on main and on the branch alike, and cannot tell a weighty choice from a free one. It is judged here on price instead: from the Kelurahan on no paid option costs under 0.3 months of income or 3 Orang Inside.
+The bots answer events by fixed policy: the safety bot takes the dearest option it can afford, and every other type takes the free first option. So "no option is picked by every climbing bot on every seed" holds on main and on the branch alike, and cannot tell a weighty choice from a free one. It is judged here on price instead: from the Kelurahan on no paid option costs under 0.3 months of income or 3 Orang Inside.
 
 ## Not fixed
 
