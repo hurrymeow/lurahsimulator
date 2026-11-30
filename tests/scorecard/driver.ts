@@ -1,12 +1,12 @@
 // The scorecard bots and the timeline they leave behind. See GAME-DESIGN.md section 8.
 // A bot is a plain routine that plays one sim tick at a time. The recorder logs every tick and every event.
-import { eventDef } from '../../src/data/events';
+import { eventDef, type EventChoice } from '../../src/data/events';
 import { cellOf, cellOrigin, lotAt } from '../../src/sim/area';
 import { NEIGHBOUR, STEMPEL } from '../../src/sim/balance';
 import { connectedRoad, FLAT, hasRoadBeside, setRoadRule } from '../../src/sim/access';
 import { liveCombos, parseNeed } from '../../src/sim/combos';
 import { def, placeableDefs } from '../../src/sim/content';
-import { checkRepair, monthlyNet, repair, resolveEvent } from '../../src/sim/events';
+import { checkRepair, eventCost, monthlyNet, repair, resolveEvent } from '../../src/sim/events';
 import { checkVisit, fundNeighbour, setAutoFund, visit } from '../../src/sim/grow';
 import { meters, sejahtera, laporan } from '../../src/sim/needs';
 import { checkRestart, restart } from '../../src/sim/projects';
@@ -250,7 +250,8 @@ function answerEvent(c: Ctx, mode: EventMode): void {
   resolveEvent(s, c.fx, pick);
   c.acts++;
 }
-const resolvable = (s: GameState, ch: { cost?: { rupiah?: number; orangDalam?: number } }): boolean => (ch.cost?.rupiah ?? 0) <= s.res.rupiah * 0.5 && (ch.cost?.orangDalam ?? 0) <= s.res.orangDalam;
+/** Pays when the real price (eventCost: inflation, income share, stage) is at most half the kas and the Orang Inside on hand. */
+const resolvable = (s: GameState, ch: EventChoice): boolean => { const k = eventCost(s, ch); return k.rupiah <= s.res.rupiah * 0.5 && k.orangDalam <= s.res.orangDalam; };
 
 function promoteWhenOffered(c: Ctx): void {
   const { s } = c;

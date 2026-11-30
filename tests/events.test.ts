@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { EVENTS, INSPECTIONS, eventDef } from '../src/data/events';
 import { LINES } from '../src/data/lines';
 import { RIVAL_BASE, RIVAL_PER_YEAR, RIVAL_JITTER } from '../src/data/ranking';
-import { banjirProtection, checkChoice, checkRepair, eventCost, repair, resolveEvent } from '../src/sim/events';
+import { banjirProtection, checkChoice, checkRepair, eventCost, incomeShare, repair, resolveEvent } from '../src/sim/events';
+import { EVENT_STAGE_COST } from '../src/sim/balance';
 import { inspectionScore } from '../src/sim/inspection';
 import { score } from '../src/sim/ranking';
 import { place } from '../src/sim/rules';
@@ -112,6 +113,19 @@ describe('more events', () => {
     const c = eventDef('truckSampah')!.choices[1];
     expect(eventCost(poor, c).rupiah).toBeGreaterThanOrEqual(200_000);
     expect(eventCost(rich, c).rupiah).toBeGreaterThan(eventCost(poor, c).rupiah);
+  });
+
+  it('from the Kelurahan on a paid side keeps its weight: a share of income, and more Orang Inside; a free side stays free', () => {
+    const s = newGame(1);
+    for (let i = 0; i < 12; i++) addBuilding(s, 'warung', i % 6, 2 + Math.floor(i / 6), 'active');
+    const insp = eventDef('kecamatanTertib')!;
+    const rt = { rp: eventCost(s, insp.choices[1]).rupiah, od: eventCost(s, insp.choices[2]).orangDalam };
+    s.stage.current = 'kelurahan';
+    expect(eventCost(s, insp.choices[1]).rupiah).toBeGreaterThanOrEqual(Math.max(rt.rp, incomeShare(s, EVENT_STAGE_COST.kelurahan.months)));
+    expect(eventCost(s, insp.choices[2]).orangDalam).toBe(rt.od * EVENT_STAGE_COST.kelurahan.od);
+    expect(eventCost(s, insp.choices[0])).toEqual({ rupiah: 0, orangDalam: 0 });
+    s.stage.current = 'kecamatan';
+    expect(eventCost(s, insp.choices[2]).orangDalam).toBe(rt.od * EVENT_STAGE_COST.kecamatan.od);
   });
 
   it('advice rolls different outcomes, each one moving a number, and every outcome is reachable', () => {

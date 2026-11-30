@@ -16,7 +16,7 @@ import { banjirCut, wacanaNoReceipt } from './kel';
 import type { StageEventChoice } from '../data/higher';
 import { gain, type Fx } from './gain';
 import { VIRAL_REPAIR_AT } from './projects';
-import { IURAN } from './balance';
+import { EVENT_STAGE_COST, IURAN } from './balance';
 import { chance, rand } from './rng';
 import { population, price } from './state';
 import { buildingIncome, buildingUpkeep } from './tick';
@@ -35,7 +35,11 @@ export function incomeShare(s: GameState, months: number): number {
 export function eventCost(s: GameState, c: EventChoice): { rupiah: number; orangDalam: number } {
   const base = c.cost?.rupiah ? price(s, c.cost.rupiah) : 0;
   const scaled = c.cost?.incomeMonths ? incomeShare(s, c.cost.incomeMonths) : 0;
-  return { rupiah: Math.max(base, scaled), orangDalam: c.cost?.orangDalam ?? 0 };
+  // A paid side keeps its weight as the kampung grows: from the Kelurahan on it costs at least a share of a month's income,
+  // and Orang Inside costs more (EVENT_STAGE_COST). A free side stays free.
+  const stage = EVENT_STAGE_COST[s.stage.current as keyof typeof EVENT_STAGE_COST] ?? EVENT_STAGE_COST.rt;
+  const floor = base || scaled ? (stage.months ? incomeShare(s, stage.months) : 0) : 0;
+  return { rupiah: Math.max(base, scaled, floor), orangDalam: (c.cost?.orangDalam ?? 0) * stage.od };
 }
 
 export function checkChoice(s: GameState, c: EventChoice): CheckResult {
