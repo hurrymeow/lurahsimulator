@@ -14,12 +14,6 @@ Ranked 2026-11-01: Now, Next, Later, top first within a tier. Rank by player pai
 
 Feel items from an agent playtest on 2026-11-25: RT by hand at 412px in id, then the `rw` and `kec` seeds through `pakrt.loadSeed` (`?debug`). Audio was not heard. Fun that works and should be kept: the map filling up, the satire lines, combos with the 0/24 book, the spend-or-shrink Anggaran, the map widening at each promotion, naming the pejabat and kampung.
 
-- [ ] **Late event choices cost nothing.**
-  - Problem: on the `kec` seed with 113 Orang Inside, the Inspeksi Ketertiban option cost 1 Orang Inside. Padam offered "wait" (−3 Popularitas, income x0.85 for 2 weeks) against a genset at Rp 16jt, so one side is always obviously right.
-  - Why: event cards are the game's main moments of choice. A dilemma with no cost is just a tap. This links to the late cash and Orang Dalam pile-up under the scorecard Fails item (rows 13 to 15).
-  - Suggested solution: scale event option costs with the stage, or as a share of current stock, so each side costs about the same. Log the chosen side per bot as a check.
-  - `claimed · Claude (sweep) · 2026-11-30 · done when:` in the timeline, no event option is picked by every climbing bot on every seed from the Kelurahan on.
-
 ### Later
 
 - [ ] **Too many blocking cards for target 6 over a whole run.**
@@ -28,6 +22,12 @@ Feel items from an agent playtest on 2026-11-25: RT by hand at 412px in id, then
   - Suggested solution: fewer cards, not more pacing. For example a report card every other quarter, or combos as chimes after the first few. Count cards per minute with the timeline's `card`, `popup` and `report` events.
   - Source: `decisions/popup-pileup.md` (Not fixed).
   - `open · — · — · done when:` a run makes at most 0.27 blocking cards a week, or target 6 has a recorded scope.
+
+- [ ] **Bots answer events by fixed rule, so no measure shows a real dilemma.**
+  - Problem: the safety bot always takes the dearest option it can afford and every other type takes the free first option, so a check such as "no option is picked by every climbing bot" passes whatever the prices are (`decisions/late-event-costs.md`).
+  - Why: event cards are the game's main moments of choice; without a bot that weighs them, a balance change to events cannot be judged by the scorecard.
+  - Suggested solution: an event policy that puts Rupiah (in months of net income), Popularitas and Orang Inside on one scale and picks the best expected value, for at least the builder and hint types. Log the pick per card in the timeline.
+  - `open · — · — · done when:` the timeline logs each event pick, and from the Kelurahan on no option wins on every card it appears on.
 
 - [ ] **Fix the remaining scorecard Fails that have a clear cause.**
   - Problem: the scorecard of 2026-11-04 reads 3 Pass, 14 Fail, 10 Unknown. Still failing with a cause: Viral pinned at 100 from B2 on (5, claimed: #319 adds a soft cap; B0 and B1 sit at 0 before any Viral source), goal gaps over the band (7, 10), novelty gaps (11), one reward kind per star (12), cash piles up for up to 52 min with no late sink (14), income outruns costs (15), Pencitraan never reaching Kel 1★ (17), Hint reader finds only 41% of combos (21, bar 65 to 85%). Kelurahan 2★ and 3★ still miss the goal-gap limit by 40 to 136 s (`decisions/second-rt-load.md`, cause not traced).
@@ -50,10 +50,12 @@ Feel items from an agent playtest on 2026-11-25: RT by hand at 412px in id, then
   - Why: the screen bot is the only check that a player who reads only the screen can follow the goals (docs/plans/first-2h-playtest.md T2). Red every night, it checks nothing.
   - Suggested solution: read the bot's CSV artifact (time, visible goal, chosen action, verdict) for the first wrong checkpoint at 412-en. Tell a bot gap (it cannot see tint, `decisions/scorecard-bot-fixes-nightly.md`) from a real screen gap, fix the bot or the screen, and find the 360-id click that times out. Artifacts can only be fetched by a person or a session with artifact access; otherwise reproduce locally with `SCREEN_BOT=1 npx playwright test --project=screenbot-412-en`.
   - Source: Nightly runs 44216009370 and 44432894622; `decisions/nightly-under-20.md`
-  - `claimed · Claude · 2026-11-23 · done when:` both screen-bot jobs pass on a Nightly, or the bar has a recorded reason to change.
+  - Taken over 2026-12-01 by the daily sweep: the 2026-11-23 claim has no open PR and no commit to the screen bot since.
+  - `claimed · Claude (sweep) · 2026-12-01 · done when:` both screen-bot jobs pass on a Nightly, or the bar has a recorded reason to change.
 
 ## Done
 
+- [x] **Late event choices cost nothing.** From the Kelurahan on a paid option costs at least 0.3 months of net income (0.4 at the Kecamatan) and 3x (4x) its Orang Inside; free options stay free. Late paid options went from a median 0.04 months and 1 Orang Inside to at least 0.3 months and a median 3; star times unchanged for all nine types. The bot-pick check could not tell (fixed bot rules), so it was judged on price; a value-aware event bot is a new Later item. #498, `decisions/late-event-costs.md`.
 - [x] **The promotion has no visual payoff.** Accepting an SK plays its own 2.6 s beat: the Surat Keputusan drops in, a SAH stamp lands with the fanfare, the camera pulls back from the old zoom over the grown map, then the goal pill pops. No card shows until it ends; a tap skips it; effects off shows it still. The beat does not point at the new land yet (Not fixed in the decision). #496, `decisions/promotion-beat.md`.
 - [x] **Popups pile up at the big beats.** Routine unlocks, the ranking win (its result now in the report card) and the third star chime and toast; the queue shows at most 2 cards in 4 game weeks, none before week 8, and toasts a card that waited over 8 weeks; tips wait 30 s after a card. Bots, seeds 1 to 6: worst 30 s 9 to 11 cards before, at most 2 after, none in B0. #494, `decisions/popup-pileup.md`.
 - [x] **Road access is hard to read while placing.** Free spots glow from the moment a building is in hand (before, only after the first tap); spots beside a connected road get a strong white tint, the rest stay faint; on a spot with no road the nearest road-fed spot pulses. #491, `decisions/road-access-tint.md`.
