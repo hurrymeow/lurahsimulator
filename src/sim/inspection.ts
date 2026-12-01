@@ -90,7 +90,8 @@ export function inspectionSystem(s: GameState, fx: Fx): void {
     title: t(`inspect.${verdict}.title`, { name: eName(eventDef(theme)!) }),
     body: t('inspect.report', { total: sc.total, parts, prep: sc.prep }) + ' ' + t(painted ? `inspect.painted.${theme}` : `inspect.${verdict}.body`),
     tone: verdict === 'bad' ? 'bad' : 'good',
-    fanfare: verdict === 'good',
+    // A good score chimes and toasts. Paint that carried the score keeps its card: the joke is the number (decisions/fewer-cards.md).
+    ...(verdict === 'good' ? (painted ? { fanfare: true } : { chime: true }) : {}),
   });
   s.lastNovelty = s.month;
   s.inspection = { warnAt: s.month + I.gap, prep: 0, last: theme };

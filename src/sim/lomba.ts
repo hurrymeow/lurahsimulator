@@ -109,7 +109,7 @@ export function lombaSystem(s: GameState, fx: Fx): void {
   }
   l.held = true;
   gain(s, fx, 'sabar', -LOMBA.skipSabar, s.buildings.find((b) => b.def === 'kantorRT'));
-  fx.push({ kind: 'notice', title: t('lomba.skipTitle'), body: t('lomba.skipBody', { n: LOMBA.skipSabar }), tone: 'bad', card: true });
+  fx.push({ kind: 'notice', title: t('lomba.skipTitle'), body: t('lomba.skipBody', { n: LOMBA.skipSabar }), tone: 'bad' });
 }
 
 /** A contest decided by the odds, rolled once when the day reaches it. */
