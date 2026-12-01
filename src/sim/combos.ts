@@ -142,6 +142,9 @@ export function comboIncomeMult(s: GameState, b: Building): number {
   return m;
 }
 
+/** How many combos get a blocking card before the rest chime and toast. */
+export const COMBO_CARDS = 5;
+
 /** Announces every working combo the player has not seen yet. Runs monthly and right after a move. */
 export function discoverCombos(s: GameState, fx: Fx): void {
   for (const a of activeCombos(s)) {
@@ -155,7 +158,9 @@ export function discoverCombos(s: GameState, fx: Fx): void {
       title: t('combo.notice', { name: cName(a.combo) }),
       body: t('combo.noticeBody', { story: cStory(a.combo), effect: cEffect(a.combo) }),
       tone: 'good',
-      fanfare: true,
+      // The first few combos teach, so each gets its card. After that a combo chimes and toasts; the Buku Combo keeps its
+      // story and pictures (decisions/fewer-cards.md).
+      ...(s.discovered.length <= COMBO_CARDS ? { fanfare: true } : { chime: true }),
       // The buildings that made it, at the level they stand, shown on the card.
       pics: a.members.map((m) => ({ def: m.def, level: m.level })),
       x: centre.x,

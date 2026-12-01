@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { checkMove, moveBuilding, place, rotateBuilding } from '../src/sim/rules';
-import { activeCombos, comboIncomeMult, discoverCombos } from '../src/sim/combos';
+import { COMBO_CARDS, activeCombos, comboIncomeMult, discoverCombos } from '../src/sim/combos';
 import { addBuilding, buildingAt, newGame } from '../src/sim/state';
 import type { SimEffect } from '../src/sim/types';
 
@@ -63,5 +63,24 @@ describe('moving and combos', () => {
     expect(moveBuilding(s, w, 11, 11).ok).toBe(true);
     expect(activeCombos(s).some((a) => a.combo.id === 'pecelLele')).toBe(false);
     expect(comboIncomeMult(s, w)).toBe(1);
+  });
+});
+
+describe('combo cards', () => {
+  it('the first few combos get a card; later ones chime and toast (decisions/fewer-cards.md)', () => {
+    const notice = (pre: number) => {
+      const s = newGame(1);
+      s.discovered = Array.from({ length: pre }, (_, i) => `seen${i}`);
+      addBuilding(s, 'kolamLele', 5, 5, 'active');
+      addBuilding(s, 'warteg', 6, 5, 'active');
+      const fx: SimEffect[] = [];
+      discoverCombos(s, fx);
+      return fx.find((f) => f.kind === 'notice') as { fanfare?: boolean; chime?: boolean };
+    };
+    expect(notice(0)).toMatchObject({ fanfare: true });
+    expect(notice(COMBO_CARDS - 1)).toMatchObject({ fanfare: true });
+    const late = notice(COMBO_CARDS);
+    expect(late.chime).toBe(true);
+    expect(late.fanfare).toBeUndefined();
   });
 });
