@@ -1,6 +1,6 @@
 // The scorecard bots and the timeline they leave behind. See GAME-DESIGN.md section 8.
 // A bot is a plain routine that plays one sim tick at a time. The recorder logs every tick and every event.
-import { eventDef, type EventChoice } from '../../src/data/events';
+import { eventDef, INSPECTION, type EventChoice } from '../../src/data/events';
 import { cellOf, cellOrigin, lotAt } from '../../src/sim/area';
 import { NEIGHBOUR, STEMPEL } from '../../src/sim/balance';
 import { connectedRoad, FLAT, hasRoadBeside, setRoadRule } from '../../src/sim/access';
@@ -13,6 +13,7 @@ import { checkRestart, restart } from '../../src/sim/projects';
 import { demolish, checkPlace, checkSkipPermit, checkUpgrade, place, requirementGaps, siteGaps, skipPermit, upgrade } from '../../src/sim/rules';
 import { COMBO_HINT_MONTH, easiestCombo, nextStep } from '../../src/sim/nextstep';
 import { hasProblem } from '../../src/sim/problems';
+import { inspectionScore } from '../../src/sim/inspection';
 import { checkRealisasi, realisasiCost, startRealisasi } from '../../src/sim/realisasi';
 import { REALISASI } from '../../src/data/realisasi';
 import { acceptSK, canPromote, nextStarChecklist } from '../../src/sim/stages';
@@ -263,7 +264,8 @@ function answerEvent(c: Ctx, mode: EventMode): void {
 /**
  * What an option is worth, in weeks of net income (the sim's "month" is one week). A player who weighs each card:
  * Popularitas counts for more when it is low, Orang Inside for less when the stock is large, Viral for nothing once it
- * is high. Outcomes count at their weighted mean; a staff send at its base odds.
+ * is high. Outcomes count at their weighted mean; a staff send at its base odds. Inspection prep counts the reward it
+ * adds by lifting the visit over a bar, so paint on a kampung that passes anyway is worth nothing.
  */
 export function choiceValue(s: GameState, ch: EventChoice): number {
   const net = Math.max(1, monthlyNet(s));
@@ -273,7 +275,11 @@ export function choiceValue(s: GameState, ch: EventChoice): number {
   const res = (r: Partial<Record<string, number>> | undefined) =>
     (r?.rupiah ?? 0) / net + (r?.sabar ?? 0) * wSabar + (r?.viral ?? 0) * wViral + (r?.orangDalam ?? 0) * wOd;
   const cost = eventCost(s, ch);
-  let v = -cost.rupiah / net - cost.orangDalam * wOd + res(ch.res) + (ch.incomePct ?? 0) + (ch.inspectPrep ?? 0) * 0.02;
+  // Prep counts only where it lifts the visit over a bar (ok at 45, good at 70): the reward it adds, not a flat rate.
+  const reward = (total: number) => res(total >= INSPECTION.good ? INSPECTION.goodReward : total >= INSPECTION.ok ? INSPECTION.okReward : INSPECTION.badReward);
+  const now = ch.inspectPrep && s.inspection ? inspectionScore(s).total : 0;
+  const prep = ch.inspectPrep && s.inspection ? reward(Math.min(100, now + ch.inspectPrep)) - reward(now) : 0;
+  let v = -cost.rupiah / net - cost.orangDalam * wOd + res(ch.res) + (ch.incomePct ?? 0) + prep;
   if (ch.modifier) {
     const total = s.buildings.reduce((n, b) => n + buildingIncome(s, b), 0) || 1;
     const share = ch.modifier.target === '*' ? 1 : s.buildings.filter((b) => b.def === ch.modifier!.target).reduce((n, b) => n + buildingIncome(s, b), 0) / total;
