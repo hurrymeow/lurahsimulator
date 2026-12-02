@@ -80,6 +80,8 @@ export type TLEvent =
   | { t: number; kind: 'job' | 'level' | 'report' }
   /** A notice that shows as a blocking card (fanfare or card), from the tick or the bot's own action (an SK). */
   | { t: number; kind: 'card'; id: string }
+  /** An event answered: which card, which option, at which stage (TODO "Bots answer events by fixed rule"). */
+  | { t: number; kind: 'pick'; id: string; choice: number; stage: StageId }
   | { t: number; kind: 'goal' }
   | { t: number; kind: 'step' }
   | { t: number; kind: 'drop'; res: 'sabar'; amount: number; cause: boolean }
@@ -115,6 +117,8 @@ interface Ctx {
   t: number;
   /** Defs with no free spot, by how many buildings stood then. A spot cannot appear until something changes. */
   noSpot: Map<string, number>;
+  /** The event answered this tick, if any. */
+  pick?: { id: string; choice: number };
 }
 
 /** Whether the tile is a legal site. Requirements and cash do not depend on the tile; `place` checks them once a spot is picked. */
@@ -236,20 +240,65 @@ function maintain(c: Ctx, upgradeAt: number | null): void {
   }
 }
 
-type EventMode = 'free' | 'paid';
+type EventMode = 'free' | 'paid' | 'value';
 
-/** The first choice is always free. 'paid' takes the dearest choice it can afford, as a cautious player buys the fix. */
+/**
+ * The first choice is always free. 'paid' takes the dearest choice it can afford, as a cautious player buys the fix.
+ * 'value' weighs every option it can afford (choiceValue) and takes the best.
+ */
 function answerEvent(c: Ctx, mode: EventMode): void {
   const { s } = c;
   if (!s.pendingEvent) return;
   const e = eventDef(s.pendingEvent);
   let pick = 0;
   if (mode === 'paid' && e) for (let i = e.choices.length - 1; i > 0; i--) if (resolvable(s, e.choices[i])) { pick = i; break; }
+  if (mode === 'value' && e) pick = bestValue(s, e.choices);
   // Tim Audit: anyone chasing the clean-audit goal pays for it. Showing everything is clean only with no stale wacana.
   if (e && s.pendingEvent === 'timAudit' && s.kel.cleanAudits < 1 && resolvable(s, e.choices[1])) pick = 1;
+  c.pick = { id: s.pendingEvent, choice: pick };
   resolveEvent(s, c.fx, pick);
   c.acts++;
 }
+
+/**
+ * What an option is worth, in weeks of net income (the sim's "month" is one week). A player who weighs each card:
+ * Popularitas counts for more when it is low, Orang Inside for less when the stock is large, Viral for nothing once it
+ * is high. Outcomes count at their weighted mean; a staff send at its base odds.
+ */
+export function choiceValue(s: GameState, ch: EventChoice): number {
+  const net = Math.max(1, monthlyNet(s));
+  const wSabar = 0.1 * (s.res.sabar < 50 ? 2 : s.res.sabar > 80 ? 0.5 : 1);
+  const wViral = s.res.viral >= 85 ? 0 : 0.03;
+  const wOd = 6 / Math.max(10, s.res.orangDalam);
+  const res = (r: Partial<Record<string, number>> | undefined) =>
+    (r?.rupiah ?? 0) / net + (r?.sabar ?? 0) * wSabar + (r?.viral ?? 0) * wViral + (r?.orangDalam ?? 0) * wOd;
+  const cost = eventCost(s, ch);
+  let v = -cost.rupiah / net - cost.orangDalam * wOd + res(ch.res) + (ch.incomePct ?? 0) + (ch.inspectPrep ?? 0) * 0.02;
+  if (ch.modifier) {
+    const total = s.buildings.reduce((n, b) => n + buildingIncome(s, b), 0) || 1;
+    const share = ch.modifier.target === '*' ? 1 : s.buildings.filter((b) => b.def === ch.modifier!.target).reduce((n, b) => n + buildingIncome(s, b), 0) / total;
+    v += (ch.modifier.incomeMult - 1) * ch.modifier.months * share;
+  }
+  if (ch.outcomes?.length) {
+    const odds = ch.send ? [ch.send.base, 1 - ch.send.base] : ch.outcomes.map((o) => o.weight);
+    const sum = odds.reduce((a, b) => a + b, 0) || 1;
+    v += ch.outcomes.reduce((n, o, i) => n + ((odds[i] ?? 0) / sum) * (res(o.res) + (o.incomePct ?? 0) + (o.stamp ?? 0) * 0.05 + (o.cleanAudit ?? 0) * 0.5), 0);
+  }
+  return v;
+}
+
+/** The affordable option worth most; the first on a tie. */
+function bestValue(s: GameState, choices: EventChoice[]): number {
+  let best = 0;
+  let bestV = -Infinity;
+  choices.forEach((ch, i) => {
+    if (i > 0 && !resolvable(s, ch)) return;
+    const v = choiceValue(s, ch);
+    if (v > bestV + 1e-9) { best = i; bestV = v; }
+  });
+  return best;
+}
+
 /** Pays when the real price (eventCost: inflation, income share, stage) is at most half the kas and the Orang Inside on hand. */
 const resolvable = (s: GameState, ch: EventChoice): boolean => { const k = eventCost(s, ch); return k.rupiah <= s.res.rupiah * 0.5 && k.orangDalam <= s.res.orangDalam; };
 
@@ -479,7 +528,7 @@ const needsFirst = (s: GameState): string[] => ['kebunSayur', 'posSatpam', 'lamp
 
 const BASE: Plan = { every: 1, buffer: 200_000, perTick: 2, upgradeAt: 2_000_000, announce: 'low', event: 'free', fund: true, order: builderOrder, combo: 'book', comboFrom: COMBO_HINT_MONTH, hire: true, visit: false, realisasi: false };
 export const PLANS: Partial<Record<BotId, Plan>> = {
-  builder: { ...BASE, visit: true, comboFirst: true },
+  builder: { ...BASE, visit: true, comboFirst: true, event: 'value' },
   shopkeeper: { ...BASE, order: shopsFirst, visit: true, comboFrom: 0 },
   safety: { ...BASE, order: safetyFirst, event: 'paid', caps: { posRonda: 2, posSatpam: 1, lampuTaman: 2, bidan: 1 } },
   cheapskate: { ...BASE, every: 4, buffer: 3_000_000, perTick: 1, upgradeAt: null, announce: 'never', hire: false },
@@ -667,6 +716,7 @@ export function runBot(bot: BotId, seed: number, ticks: number, opts: RunOpts = 
       const c: Ctx = { s, fx: [], rnd, acts: 0, t, noSpot };
       const stage = s.stage.current;
       act(c, bot, plan);
+      if (c.pick) events.push({ t, kind: 'pick', id: c.pick.id, choice: c.pick.choice, stage });
       if (s.stage.current !== stage) {
         events.push({ t, kind: 'promote', to: s.stage.current });
         stageTicks[s.stage.current] = t;
