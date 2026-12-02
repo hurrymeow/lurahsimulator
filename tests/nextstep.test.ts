@@ -1,10 +1,11 @@
 import { afterEach, describe, expect, it } from 'vitest';
+import { COMBOS } from '../src/data/combos';
 import { cellOrigin } from '../src/sim/area';
 import { promote } from '../src/sim/grow';
 import { COMBO_HINT_MONTH, easiestCombo, nextStep, shortGoal } from '../src/sim/nextstep';
 import { nextStarChecklist } from '../src/sim/stages';
-import { addBuilding, addResident, attractTarget, housing, newGame, population } from '../src/sim/state';
-import { setGrid } from '../src/sim/types';
+import { addBuilding, addResident, attractTarget, housing, newGame, population, tilesOf } from '../src/sim/state';
+import { GRID_H, GRID_W, setGrid } from '../src/sim/types';
 import { runBot } from './scorecard/driver';
 
 afterEach(() => setGrid('rt'));
@@ -42,6 +43,24 @@ describe('short goal', () => {
       }
     }
     expect(easiestCombo(s)?.name).not.toBe('Rapat Malam');
+  });
+
+  it('does not name a combo whose pieces all stand but can never meet', () => {
+    // Pos Ronda, Warung and Wifi each stand, apart. With room to spare the step names Tongkrongan (cost 0: one more copy
+    // beside the others closes it). With every other tile taken it must not, or it names it forever (hint, seed 6).
+    const s = newGame(1);
+    s.discovered = COMBOS.map((c) => c.id).filter((id) => id !== 'tongkrongan');
+    while (population(s) < 8) addResident(s); // Wifi wants 8 residents
+    addBuilding(s, 'posRonda', 3, 7, 'active');
+    addBuilding(s, 'warung', 9, 8, 'active');
+    addBuilding(s, 'wifi', 4, 9, 'active');
+    expect(easiestCombo(s)?.name).toBe('Tongkrongan');
+    expect(easiestCombo(s)?.cost).toBe(0);
+    // A building may stand over a plain path, so the paths go too: no tile is left for a fourth piece.
+    s.buildings = s.buildings.filter((b) => b.def !== 'jalan');
+    const taken = new Set(s.buildings.flatMap((b) => tilesOf(b).map((q) => q.x + q.y * GRID_W)));
+    for (let y = 0; y < GRID_H; y++) for (let x = 0; x < GRID_W; x++) if (!taken.has(x + y * GRID_W)) addBuilding(s, 'rumah', x, y, 'active');
+    expect(easiestCombo(s)?.name).not.toBe('Tongkrongan');
   });
 
   it('names the level a combo piece must reach: Sayur Segar wants a Warung at level 2', () => {

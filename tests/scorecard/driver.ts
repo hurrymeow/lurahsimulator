@@ -534,7 +534,7 @@ export const PLANS: Partial<Record<BotId, Plan>> = {
   cheapskate: { ...BASE, every: 4, buffer: 3_000_000, perTick: 1, upgradeAt: null, announce: 'never', hire: false },
   pencitraan: { ...BASE, order: noNeeds, announce: 'always', upgradeAt: 4_000_000 },
   honest: { ...BASE, order: needsFirst, announce: 'never', realisasi: true },
-  hint: { ...BASE, combo: 'hint' },
+  hint: { ...BASE, combo: 'hint', event: 'value' },
 };
 
 function playRandom(c: Ctx): void {
