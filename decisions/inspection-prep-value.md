@@ -17,11 +17,11 @@ Builder and hint, seeds 1 to 6, picks from the Kelurahan on:
 | Kampung Sehat (`kecamatanSehat`) | 0: 22 | 0: 14 |
 | Kampung Digital (`kecamatanDigital`) | 0: 19 | 0: 25 |
 
-Kampung Bersih and Ketertiban are real choices now. Sehat and Digital always get the free answer because the kampung passes anyway. Real scores at the warning, builder and hint seeds 1 to 3, from the Kelurahan on:
+Kampung Bersih and Ketertiban are real choices now. Sehat and Digital always get the free answer because the kampung passes anyway. Real scores at the warning, builder and hint seeds 1 to 3, from the RW on:
 
-- Digital 77 to 93: WiFi (3 towers is full marks), Viral (30 is full) and tertib sit at 25; only Popularitas varies.
-- Sehat 70 to 93: drainage, Perut and health posts sit at 25.
-- Kampung Bersih 61 to 90; Ketertiban 36 to 64 (parkir liar and Aman fall as the kampung grows).
+- Digital 78 to 93, after a first visit at 51 or 54: WiFi (3 towers is full marks), Viral (30 is full) and tertib sit at 25; only Popularitas varies.
+- Sehat 65 to 93: drainage, Perut and health posts sit at 25 or near it.
+- Kampung Bersih 56 to 90; Ketertiban 30 to 64 (parkir liar and Aman fall as the kampung grows).
 
 Tried and dropped: doubling what the count criteria need from the Kelurahan (drainage, health posts, WiFi, Viral). Digital fell to 76 to 88 and Sehat to 72 to 92, both still over 70, because tertib, Viral and Perut stay full. Making those two teams a choice means choosing what a Kelurahan team reads, which is a design call; it is a new TODO item. GAME-DESIGN.md fixes the bars at 70 and 45, so they were left alone.
 
