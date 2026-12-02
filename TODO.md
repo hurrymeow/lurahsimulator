@@ -21,7 +21,9 @@ Feel items from an agent playtest on 2026-11-25: RT by hand at 412px in id, then
   - Why: cards that wait read as stale news, and the pace cap is the only thing holding the line.
   - Suggested solution: fewer cards, not more pacing. For example a report card every other quarter, or combos as chimes after the first few. Count cards per minute with the timeline's `card`, `popup` and `report` events.
   - Source: `decisions/popup-pileup.md` (Not fixed).
-  - `open · — · — · done when:` a run makes at most 0.27 blocking cards a week, or target 6 has a recorded scope.
+  - Done in #500: combos after the first five, good inspections (unless paint carried the score) and a skipped lomba chime or toast. Blocking cards 0.45 to 0.38 a week on builder, shopkeeper and hint, seeds 1 to 3. Event cards (0.17 a week) and quarterly reports (0.08) alone make 0.25, so 0.27 for every card needs fewer events or reports (`decisions/fewer-cards.md`).
+  - **Waits on the owner:** should target 6 count random events only (as its Pass column measures today, and passing) or every blocking card?
+  - `open · — · — · done when:` the owner picks target 6's scope, and a run meets it.
 
 - [ ] **Bots answer events by fixed rule, so no measure shows a real dilemma.**
   - Problem: the safety bot always takes the dearest option it can afford and every other type takes the free first option, so a check such as "no option is picked by every climbing bot" passes whatever the prices are (`decisions/late-event-costs.md`).
