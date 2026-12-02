@@ -29,7 +29,16 @@ Feel items from an agent playtest on 2026-11-25: RT by hand at 412px in id, then
   - Problem: the safety bot always takes the dearest option it can afford and every other type takes the free first option, so a check such as "no option is picked by every climbing bot" passes whatever the prices are (`decisions/late-event-costs.md`).
   - Why: event cards are the game's main moments of choice; without a bot that weighs them, a balance change to events cannot be judged by the scorecard.
   - Suggested solution: an event policy that puts Rupiah (in months of net income), Popularitas and Orang Inside on one scale and picks the best expected value, for at least the builder and hint types. Log the pick per card in the timeline.
-  - `open · — · — · done when:` the timeline logs each event pick, and from the Kelurahan on no option wins on every card it appears on.
+  - Done in #502: the timeline logs every pick, and the builder weighs each card (`'value'` policy). The hint bot keeps the free first option until the Tongkrongan hint gap (below) is fixed. It shows 28 of 30 Kelurahan cards always get the same answer; the four Kecamatan visits (86 cards) always go to option 1, because 0.3 weeks of income is cheap next to 1 to 4 Popularitas (`decisions/value-event-bot.md`).
+  - Left: retune the dominant late cards so the value bot splits on them, Kecamatan visits first. Then move the hint bot to `'value'`.
+  - `claimed · Claude (sweep) · 2026-12-02 · done when:` from the Kelurahan on no option wins on every card it appears on (builder and hint, seeds 1 to 6).
+
+- [ ] **The hint names a combo whose pieces all stand but cannot be joined.**
+  - Problem: `easiestCombo` (`src/sim/nextstep.ts`) only checks that each missing piece has a legal, road-fed site. Once every piece stands it names the combo whatever the map. Seen with hint seed 6 and the value event bot: three Pos Ronda, three Warung and four Wifi, but every road-fed tile beside a Pos Ronda and Warung pair held an occupied Rumah, and the one free tile beside a Warung and Wifi pair sat on a road stub joined to no street. The step said "Tongkrongan" for 600 weeks at RT 2★ with Rp 1 milyar in the kas.
+  - Why: a hint the player cannot act on strands them; the star list waits on a combo.
+  - Suggested solution: in `easiestCombo`, when every piece stands, require a free road-fed tile where one more copy of a piece closes the set (as `findCombos` checks: every other piece within the radius of an anchor); otherwise skip the combo, or say which piece to move. Then the hint bot can take the value event policy.
+  - Source: `decisions/value-event-bot.md`.
+  - `open · — · — · done when:` hint seed 6 with `event: 'value'` reaches RT 3★, and a unit test shows the step skips a combo that cannot close.
 
 - [ ] **Fix the remaining scorecard Fails that have a clear cause.**
   - Problem: the scorecard of 2026-11-04 reads 3 Pass, 14 Fail, 10 Unknown. Still failing with a cause: Viral pinned at 100 from B2 on (5, claimed: #319 adds a soft cap; B0 and B1 sit at 0 before any Viral source), goal gaps over the band (7, 10), novelty gaps (11), one reward kind per star (12), cash piles up for up to 52 min with no late sink (14), income outruns costs (15), Pencitraan never reaching Kel 1★ (17), Hint reader finds only 41% of combos (21, bar 65 to 85%). Kelurahan 2★ and 3★ still miss the goal-gap limit by 40 to 136 s (`decisions/second-rt-load.md`, cause not traced).
