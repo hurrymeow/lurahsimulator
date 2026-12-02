@@ -32,7 +32,8 @@ Feel items from an agent playtest on 2026-11-25: RT by hand at 412px in id, then
   - Done in #502: the timeline logs every pick, and the builder weighs each card (`'value'` policy). The hint bot keeps the free first option until the Tongkrongan hint gap (below) is fixed. It shows 28 of 30 Kelurahan cards always get the same answer; the four Kecamatan visits (86 cards) always go to option 1, because 0.3 weeks of income is cheap next to 1 to 4 Popularitas (`decisions/value-event-bot.md`).
   - Hint bot on `'value'` since #504 (the hint gap is fixed).
   - Done in #506: the value bot prices inspection prep by the reward it adds over a bar. Kampung Bersih and Ketertiban warnings now split across all three options; Kampung Sehat and Digital always take the free one (new item below) (`decisions/inspection-prep-value.md`).
-  - Left: the other late cards mostly go to option 1, but most appear only 1 to 5 times in six seeds. Rerun builder and hint on seeds 1 to 12, then retune the cards still won by one option.
+  - Seeds 1 to 12 (2026-12-03, main after #506): 27 of 34 late cards (builder) and 29 of 34 (hint) always get the same answer. Besides Sehat and Digital, about 22 random cards always go to option 1 (pay), each seen 2 to 11 times; only Kampung Bersih, Ketertiban, Tim Audit, Rapat Warga, Musim Pindahan, Lomba Kampung and Startup Pilot split.
+  - Left: that verdict rests on the bot's own weights (Popularitas at 0.1 weeks of net income a point, Orang Inside at 6 / stock). First check it: record each pick's margin, rerun with the Popularitas weight halved and doubled, and retune only the cards that still go one way under all three. Then price those cards (a dearer paid side, or a sharper free side).
   - `claimed · Claude (sweep) · 2026-12-02 · done when:` from the Kelurahan on no option wins on every card it appears on (builder and hint, seeds 1 to 6).
 
 - [ ] **Kampung Sehat and Kampung Digital inspections always pass from the RW on.**
