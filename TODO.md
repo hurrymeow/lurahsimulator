@@ -31,8 +31,16 @@ Feel items from an agent playtest on 2026-11-25: RT by hand at 412px in id, then
   - Suggested solution: an event policy that puts Rupiah (in months of net income), Popularitas and Orang Inside on one scale and picks the best expected value, for at least the builder and hint types. Log the pick per card in the timeline.
   - Done in #502: the timeline logs every pick, and the builder weighs each card (`'value'` policy). The hint bot keeps the free first option until the Tongkrongan hint gap (below) is fixed. It shows 28 of 30 Kelurahan cards always get the same answer; the four Kecamatan visits (86 cards) always go to option 1, because 0.3 weeks of income is cheap next to 1 to 4 Popularitas (`decisions/value-event-bot.md`).
   - Hint bot on `'value'` since #504 (the hint gap is fixed).
-  - Left: retune the dominant late cards so the value bot splits on them, Kecamatan visits first.
+  - Done in #506: the value bot prices inspection prep by the reward it adds over a bar. Kampung Bersih and Ketertiban warnings now split across all three options; Kampung Sehat and Digital always take the free one (new item below) (`decisions/inspection-prep-value.md`).
+  - Left: the other late cards mostly go to option 1, but most appear only 1 to 5 times in six seeds. Rerun builder and hint on seeds 1 to 12, then retune the cards still won by one option.
   - `claimed · Claude (sweep) · 2026-12-02 · done when:` from the Kelurahan on no option wins on every card it appears on (builder and hint, seeds 1 to 6).
+
+- [ ] **Kampung Sehat and Kampung Digital inspections always pass from the RW on.**
+  - Problem: from the RW on the kampung scores 78 to 93 for Digital (WiFi at 3 towers, Viral at 30 and tertib all at full marks) and 65 to 93 for Sehat (drainage, Perut and health posts at or near full). Their warning shortcuts never change the result, so the free option wins every time. Doubling what the count criteria need from the Kelurahan left both over 70.
+  - Why: an inspection should be a moment of risk; two of the four teams are a formality for the second half of the game.
+  - Suggested solution: a design call on what a Kelurahan team reads, for example per-resident coverage (WiFi and health posts per 100 residents) or criteria that grow with the map (parkir liar per RT). Keep the 70 and 45 bars in GAME-DESIGN.md, or change them there with a decisions note.
+  - Source: `decisions/inspection-prep-value.md`.
+  - `open · — · — · done when:` with the value bot (builder and hint, seeds 1 to 6), Sehat and Digital warnings from the Kelurahan on get more than one answer.
 
 - [ ] **Fix the remaining scorecard Fails that have a clear cause.**
   - Problem: the scorecard of 2026-11-04 reads 3 Pass, 14 Fail, 10 Unknown. Still failing with a cause: Viral pinned at 100 from B2 on (5, claimed: #319 adds a soft cap; B0 and B1 sit at 0 before any Viral source), goal gaps over the band (7, 10), novelty gaps (11), one reward kind per star (12), cash piles up for up to 52 min with no late sink (14), income outruns costs (15), Pencitraan never reaching Kel 1★ (17), Hint reader finds only 41% of combos (21, bar 65 to 85%). Kelurahan 2★ and 3★ still miss the goal-gap limit by 40 to 136 s (`decisions/second-rt-load.md`, cause not traced).
