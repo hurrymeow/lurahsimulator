@@ -30,15 +30,9 @@ Feel items from an agent playtest on 2026-11-25: RT by hand at 412px in id, then
   - Why: event cards are the game's main moments of choice; without a bot that weighs them, a balance change to events cannot be judged by the scorecard.
   - Suggested solution: an event policy that puts Rupiah (in months of net income), Popularitas and Orang Inside on one scale and picks the best expected value, for at least the builder and hint types. Log the pick per card in the timeline.
   - Done in #502: the timeline logs every pick, and the builder weighs each card (`'value'` policy). The hint bot keeps the free first option until the Tongkrongan hint gap (below) is fixed. It shows 28 of 30 Kelurahan cards always get the same answer; the four Kecamatan visits (86 cards) always go to option 1, because 0.3 weeks of income is cheap next to 1 to 4 Popularitas (`decisions/value-event-bot.md`).
-  - Left: retune the dominant late cards so the value bot splits on them, Kecamatan visits first. Then move the hint bot to `'value'`.
+  - Hint bot on `'value'` since #504 (the hint gap is fixed).
+  - Left: retune the dominant late cards so the value bot splits on them, Kecamatan visits first.
   - `claimed · Claude (sweep) · 2026-12-02 · done when:` from the Kelurahan on no option wins on every card it appears on (builder and hint, seeds 1 to 6).
-
-- [ ] **The hint names a combo whose pieces all stand but cannot be joined.**
-  - Problem: `easiestCombo` (`src/sim/nextstep.ts`) only checks that each missing piece has a legal, road-fed site. Once every piece stands it names the combo whatever the map. Seen with hint seed 6 and the value event bot: three Pos Ronda, three Warung and four Wifi, but every road-fed tile beside a Pos Ronda and Warung pair held an occupied Rumah, and the one free tile beside a Warung and Wifi pair sat on a road stub joined to no street. The step said "Tongkrongan" for 600 weeks at RT 2★ with Rp 1 milyar in the kas.
-  - Why: a hint the player cannot act on strands them; the star list waits on a combo.
-  - Suggested solution: in `easiestCombo`, when every piece stands, require a free road-fed tile where one more copy of a piece closes the set (as `findCombos` checks: every other piece within the radius of an anchor); otherwise skip the combo, or say which piece to move. Then the hint bot can take the value event policy.
-  - Source: `decisions/value-event-bot.md`.
-  - `open · — · — · done when:` hint seed 6 with `event: 'value'` reaches RT 3★, and a unit test shows the step skips a combo that cannot close.
 
 - [ ] **Fix the remaining scorecard Fails that have a clear cause.**
   - Problem: the scorecard of 2026-11-04 reads 3 Pass, 14 Fail, 10 Unknown. Still failing with a cause: Viral pinned at 100 from B2 on (5, claimed: #319 adds a soft cap; B0 and B1 sit at 0 before any Viral source), goal gaps over the band (7, 10), novelty gaps (11), one reward kind per star (12), cash piles up for up to 52 min with no late sink (14), income outruns costs (15), Pencitraan never reaching Kel 1★ (17), Hint reader finds only 41% of combos (21, bar 65 to 85%). Kelurahan 2★ and 3★ still miss the goal-gap limit by 40 to 136 s (`decisions/second-rt-load.md`, cause not traced).
@@ -66,6 +60,7 @@ Feel items from an agent playtest on 2026-11-25: RT by hand at 412px in id, then
 
 ## Done
 
+- [x] **The hint names a combo whose pieces all stand but cannot be joined.** `easiestCombo` now names a fully built combo only if it can still close (pieces together, or a free legal tile for one more copy). The hint reader reaches RT 3★ at a median 79 weeks instead of 98 on seeds 1 to 6; seed 6 no longer stalls at RT 2★; the hint bot now weighs event cards. #504, `decisions/hint-joinable-combo.md`.
 - [x] **Late event choices cost nothing.** From the Kelurahan on a paid option costs at least 0.3 months of net income (0.4 at the Kecamatan) and 3x (4x) its Orang Inside; free options stay free. Late paid options went from a median 0.04 months and 1 Orang Inside to at least 0.3 months and a median 3; star times unchanged for all nine types. The bot-pick check could not tell (fixed bot rules), so it was judged on price; a value-aware event bot is a new Later item. #498, `decisions/late-event-costs.md`.
 - [x] **The promotion has no visual payoff.** Accepting an SK plays its own 2.6 s beat: the Surat Keputusan drops in, a SAH stamp lands with the fanfare, the camera pulls back from the old zoom over the grown map, then the goal pill pops. No card shows until it ends; a tap skips it; effects off shows it still. The beat does not point at the new land yet (Not fixed in the decision). #496, `decisions/promotion-beat.md`.
 - [x] **Popups pile up at the big beats.** Routine unlocks, the ranking win (its result now in the report card) and the third star chime and toast; the queue shows at most 2 cards in 4 game weeks, none before week 8, and toasts a card that waited over 8 weeks; tips wait 30 s after a card. Bots, seeds 1 to 6: worst 30 s 9 to 11 cards before, at most 2 after, none in B0. #494, `decisions/popup-pileup.md`.
