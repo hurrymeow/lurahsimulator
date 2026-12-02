@@ -48,12 +48,44 @@ export function easiestCombo(s: GameState) {
       if (!room) { usable = false; break; }
     }
     if (!usable) continue;
+    // Every piece stands: the set must still be able to close, or the hint names a combo forever. Seen with three Pos Ronda,
+    // three Warung and four Wifi where every road-fed tile beside a pair held an occupied Rumah (decisions/hint-joinable-combo.md).
+    if (defs.every((d) => count(s, d.id)) && !canClose(s, ids, c.radius, needsRoad)) continue;
     const cost = defs.reduce((sum, d) => sum + (count(s, d.id) ? 0 : d.cost), 0);
     // Pieces wanted at a level say so ("Warung Sembako (level 2+)"): before, Sayur Segar was named for up to 50 weeks and the
     // step never said the Warung must be upgraded.
     if (!best || cost < best.cost) best = { name: cName(c), pieces: c.needs.map(needName).join(', '), ids: defs.map((d) => d.id), cost };
   }
   return best;
+}
+
+/**
+ * True when the pieces already sit together (a first piece with every other piece in reach, built or not yet working), or
+ * a free legal tile exists where one more copy of a piece would close the set, as `findCombos` checks it.
+ */
+function canClose(s: GameState, ids: string[], radius: number, needsRoad: (d: ReturnType<typeof def>) => boolean): boolean {
+  const [head, ...rest] = ids;
+  const of = (id: string) => s.buildings.filter((b) => baseDef(b) === id);
+  const anchors = of(head);
+  if (anchors.some((a) => rest.every((id) => of(id).some((b) => withinEdges(a, b, radius))))) return true;
+  const conn = connectedRoad(s);
+  const fits = (id: string, x: number, y: number) => {
+    const d = def(id);
+    return (!needsRoad(d) || hasRoadBeside(conn, { def: id, x, y })) && siteGaps(s, d, x, y).length === 0;
+  };
+  const pad = radius + 2;
+  const around = (a: { x: number; y: number }, f: (x: number, y: number) => boolean) => {
+    for (let y = Math.max(0, a.y - pad); y <= Math.min(GRID_H - 1, a.y + pad); y++)
+      for (let x = Math.max(0, a.x - pad); x <= Math.min(GRID_W - 1, a.x + pad); x++) if (f(x, y)) return true;
+    return false;
+  };
+  // A new first piece beside a copy of every other piece.
+  if (of(rest[0]).some((m) => around(m, (x, y) => rest.every((id) => of(id).some((b) => withinEdges({ x, y, def: head }, b, radius))) && fits(head, x, y)))) return true;
+  // New copies of the pieces a standing first piece lacks.
+  return anchors.some((a) => {
+    const lacking = rest.filter((id) => !of(id).some((b) => withinEdges(a, b, radius)));
+    return lacking.every((id) => around(a, (x, y) => withinEdges({ x, y, def: id }, a, radius) && fits(id, x, y)));
+  });
 }
 
 /**
