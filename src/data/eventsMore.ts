@@ -29,7 +29,7 @@ export const MORE_EVENTS: EventDef[] = [
         label: 'Allow it',
         outcomes: [
           { weight: 5, res: { viral: 6 }, incomePct: 0.15, result: 'Best barista in the kampung. Customers come for him.' },
-          { weight: 3, res: { sabar: 3 }, result: 'Fine. Nobody notices, which counts as success.' },
+          { weight: 3, res: { sabar: 1 }, result: 'Fine. Nobody notices, which counts as success.' },
           { weight: 2, res: { sabar: -4 }, incomePct: -0.05, result: 'He sleeps in class and the gorengan burns.' },
         ],
         result: '',
@@ -46,7 +46,7 @@ export const MORE_EVENTS: EventDef[] = [
       {
         label: 'Sign the pilot',
         outcomes: [
-          { weight: 4, res: { sabar: 6 }, result: 'The cameras work. Someone finally watches them.' },
+          { weight: 4, res: { sabar: 2 }, result: 'The cameras work. Someone finally watches them.' },
           { weight: 3, res: { sabar: -2 }, incomePct: -0.2, result: 'The cameras face the wall. The invoice faces you.' },
           { weight: 2, res: { viral: 12, sabar: -3 }, result: 'The footage goes viral. Mostly the ronda, asleep.' },
         ],
@@ -97,12 +97,12 @@ export const MORE_EVENTS: EventDef[] = [
     body: 'A neighbour wants to close the jalan for a hajatan. The permit is one signature from you. Allow?',
     when: { minMonth: 8, chance: 0.12, cooldown: 12 },
     choices: [
-      { label: 'Decline', res: { sabar: -2 }, result: 'The tent goes up in the garage. People remember.' },
+      { label: 'Decline', res: { sabar: -1 }, result: 'The tent goes up in the garage. People remember.' },
       {
         label: 'Permit it',
         outcomes: [
-          { weight: 5, res: { sabar: 6 }, result: 'A great party. Leftovers for the whole gang.' },
-          { weight: 3, res: { sabar: -5, viral: 4 }, result: 'Sound system until 2 am. It trends, for the wrong reasons.' },
+          { weight: 5, res: { sabar: 2 }, result: 'A great party. Leftovers for the whole gang.' },
+          { weight: 3, res: { sabar: -6, viral: 4 }, result: 'Sound system until 2 am. It trends, for the wrong reasons.' },
           { weight: 2, res: { orangDalam: 1 }, result: 'A guest "thanks" the ronda. A favour is now owed to you.' },
         ],
         result: '',
@@ -119,7 +119,7 @@ export const MORE_EVENTS: EventDef[] = [
       {
         label: 'Allow it',
         outcomes: [
-          { weight: 5, res: { viral: 4 }, incomePct: 0.3, result: 'Every stall sells out. So does the parkir.' },
+          { weight: 5, res: { viral: 4 }, incomePct: 0.2, result: 'Every stall sells out. So does the parkir.' },
           { weight: 3, res: { sabar: -4 }, incomePct: 0.1, result: 'Good takings. Plastic cups to the horizon.' },
           { weight: 2, res: { sabar: -2 }, incomePct: -0.1, result: 'Rain at 7 pm. The deposit was only a handshake.' },
         ],
@@ -137,7 +137,7 @@ export const MORE_EVENTS: EventDef[] = [
       {
         label: 'Spend it on "kegiatan"',
         outcomes: [
-          { weight: 4, res: { sabar: 5 }, result: 'The same road is paved again, and it is a good road.' },
+          { weight: 4, res: { sabar: 3 }, result: 'The same road is paved again, and it is a good road.' },
           { weight: 3, res: { viral: 6, sabar: -2 }, result: 'Receipts for 40 banners. Three banners exist.' },
           { weight: 1, res: { orangDalam: 1 }, result: 'The vendor was a friend of a friend. A friend now owes you.' },
         ],
@@ -156,7 +156,7 @@ export const MORE_EVENTS: EventDef[] = [
         label: 'Take her on',
         outcomes: [
           { weight: 4, res: { orangDalam: 1 }, result: 'She fixes the files. She also knows who signs what.' },
-          { weight: 3, res: { sabar: -2 }, result: 'She spends the week on forms for forms.' },
+          { weight: 3, res: { sabar: -3 }, result: 'She spends the week on forms for forms.' },
           { weight: 2, res: { viral: 4 }, result: 'Her LinkedIn post about the kampung does numbers.' },
         ],
         result: '',
@@ -251,7 +251,7 @@ export const MORE_EVENTS: EventDef[] = [
     when: { minMonth: 12, minStars: 1, chance: 0.1, cooldown: 14, needs: 'kantorRT' },
     choices: [
       { label: 'Skip the forms', res: { sabar: 1 }, result: 'Peace of mind, and no money.' },
-      { label: 'Fill in the forms', res: { sabar: -4 }, incomePct: 1.2, result: 'The grant lands. It is worth more than the nights you lost.' },
+      { label: 'Fill in the forms', res: { sabar: -4 }, incomePct: 0.5, result: 'The grant lands. It is worth more than the nights you lost.' },
     ],
   },
   {

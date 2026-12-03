@@ -139,3 +139,10 @@ export const EVENT_STAGE_COST: Record<'rt' | 'rw' | 'kelurahan' | 'kecamatan', {
   kelurahan: { months: 0.3, od: 3 },
   kecamatan: { months: 0.4, od: 4 },
 };
+
+/**
+ * From the Kelurahan on, a paid option also costs this many weeks of income per point of Popularitas it gains over the
+ * free first option. Before, 0.3 weeks bought a swing of 5 to 10 points (Sembako −2 or +8), so paying won every time
+ * at any Popularitas; now it pays when Popularitas is low and not when it is high (decisions/late-event-swing.md).
+ */
+export const EVENT_SWING_PRICE: Record<'rt' | 'rw' | 'kelurahan' | 'kecamatan', number> = { rt: 0, rw: 0, kelurahan: 0.1, kecamatan: 0.1 };

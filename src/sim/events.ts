@@ -16,7 +16,7 @@ import { banjirCut, wacanaNoReceipt } from './kel';
 import type { StageEventChoice } from '../data/higher';
 import { gain, type Fx } from './gain';
 import { VIRAL_REPAIR_AT } from './projects';
-import { EVENT_STAGE_COST, IURAN } from './balance';
+import { EVENT_STAGE_COST, EVENT_SWING_PRICE, IURAN } from './balance';
 import { chance, rand } from './rng';
 import { population, price } from './state';
 import { buildingIncome, buildingUpkeep } from './tick';
@@ -32,6 +32,13 @@ export function incomeShare(s: GameState, months: number): number {
   return Math.round((months * Math.max(monthlyNet(s), price(s, 500_000))) / 1000) * 1000;
 }
 
+/** The free first option of the event a choice belongs to. */
+const FREE = new Map<EventChoice, EventChoice>();
+function freeOf(c: EventChoice): EventChoice | undefined {
+  if (!FREE.size) for (const e of [...EVENTS, ...STAGE_EVENTS]) for (const x of e.choices) FREE.set(x, e.choices[0]);
+  return FREE.get(c);
+}
+
 export function eventCost(s: GameState, c: EventChoice): { rupiah: number; orangDalam: number } {
   const base = c.cost?.rupiah ? price(s, c.cost.rupiah) : 0;
   const scaled = c.cost?.incomeMonths ? incomeShare(s, c.cost.incomeMonths) : 0;
@@ -39,7 +46,11 @@ export function eventCost(s: GameState, c: EventChoice): { rupiah: number; orang
   // and Orang Inside costs more (EVENT_STAGE_COST). A free side stays free.
   const stage = EVENT_STAGE_COST[s.stage.current as keyof typeof EVENT_STAGE_COST] ?? EVENT_STAGE_COST.rt;
   const floor = base || scaled ? (stage.months ? incomeShare(s, stage.months) : 0) : 0;
-  return { rupiah: Math.max(base, scaled, floor), orangDalam: (c.cost?.orangDalam ?? 0) * stage.od };
+  // And the Popularitas it buys over the free option has a price too (EVENT_SWING_PRICE).
+  const rate = EVENT_SWING_PRICE[s.stage.current as keyof typeof EVENT_SWING_PRICE] ?? 0;
+  const swing = base || scaled ? (c.res?.sabar ?? 0) - (freeOf(c)?.res?.sabar ?? 0) : 0;
+  const bought = rate && swing > 0 ? incomeShare(s, rate * swing) : 0;
+  return { rupiah: Math.max(base, scaled, floor, bought), orangDalam: (c.cost?.orangDalam ?? 0) * stage.od };
 }
 
 export function checkChoice(s: GameState, c: EventChoice): CheckResult {

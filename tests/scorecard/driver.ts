@@ -21,7 +21,7 @@ import { answerRaise, bimtek, checkBimtek, hire, lowonganCost, postLowongan } fr
 import { claimBoard } from '../../src/sim/board';
 import { categoryOf } from '../../src/data/categories';
 import { STAR_SALARY } from '../../src/data/staff';
-import { buildCost, housing, newGame, population, price, tilesOf, upgradeCost } from '../../src/sim/state';
+import { buildCost, housing, newGame, population, price, tilesOf, upgradeCost, withinEdges } from '../../src/sim/state';
 import { buildingIncome, tick } from '../../src/sim/tick';
 import { announce } from '../../src/sim/wacana';
 import { GRID_H, GRID_W, RT_H, RT_W, setGrid, type GameState, type StageId } from '../../src/sim/types';
@@ -386,6 +386,40 @@ function buildFrom(c: Ctx, order: string[], buffer: number, perTick: number, cap
 }
 
 /** Builds a missing piece of the cheapest combo the player has not found yet, close to a piece already standing. */
+/**
+ * A free, road-fed tile where one more copy of a piece completes the combo: the first piece is the anchor, and every
+ * other piece must stand within the radius of it (as findCombos checks).
+ */
+function joinSpot(s: GameState, ids: string[], radius: number): { id: string; x: number; y: number } | undefined {
+  const working = s.buildings.filter((b) => b.status === 'active');
+  const conn = connectedRoad(s);
+  // The same rule as the hint's canClose: a piece that works without a path (Pos Ronda) may stand anywhere.
+  const fed = (id: string, p: { x: number; y: number }) => def(id).roadless || FLAT.has(id) || def(id).category === 'decoration' || hasRoadBeside(conn, { def: id, x: p.x, y: p.y });
+  const near = (p: { x: number; y: number; def: string }, id: string) => working.some((b) => b.def === id && withinEdges(p, b, radius));
+  const box = (around: { x: number; y: number }[]) => {
+    const out: { x: number; y: number }[] = [];
+    const seen = new Set<number>();
+    for (const a of around) for (let y = a.y - radius - 2; y <= a.y + radius + 2; y++) for (let x = a.x - radius - 2; x <= a.x + radius + 2; x++) {
+      if (x < 0 || y < 0 || x >= GRID_W || y >= GRID_H || seen.has(x + y * GRID_W)) continue;
+      seen.add(x + y * GRID_W);
+      out.push({ x, y });
+    }
+    return out;
+  };
+  const [head, ...rest] = ids;
+  // A new first piece beside a copy of every other piece.
+  for (const p of box(working.filter((b) => b.def === rest[0]))) {
+    if (rest.every((id) => near({ ...p, def: head }, id)) && fed(head, p) && free(s, head, p)) return { id: head, ...p };
+  }
+  // A new copy of a piece a standing first piece lacks.
+  for (const a of working.filter((b) => b.def === head)) {
+    for (const id of rest.filter((r) => !working.some((b) => b.def === r && withinEdges(a, b, radius)))) {
+      for (const p of box([a])) if (withinEdges({ ...p, def: id }, a, radius) && fed(id, p) && free(s, id, p)) return { id, ...p };
+    }
+  }
+  return undefined;
+}
+
 function buildCombo(c: Ctx, buffer: number, only?: string[]): void {
   const { s } = c;
   const todo = liveCombos(s).filter((cb) => !s.discovered.includes(cb.id) && !(cb as { brands?: string }).brands && !(cb as { needsJob?: string }).needsJob);
@@ -402,7 +436,7 @@ function buildCombo(c: Ctx, buffer: number, only?: string[]): void {
         }, 0),
     }))
     .sort((a, b) => a.cost - b.cost);
-  for (const { ids, needs } of scored) {
+  for (const { cb, ids, needs } of scored) {
     const member = s.buildings.find((b) => ids.includes(b.def));
     for (const id of ids) {
       if (s.buildings.some((b) => b.def === id)) continue;
@@ -435,6 +469,11 @@ function buildCombo(c: Ctx, buffer: number, only?: string[]): void {
     }
     // Every piece is on the map but none touch: buy one more copy of the last piece beside the first, as the hint says.
     if (ids.length > 1 && ids.every((id) => s.buildings.some((b) => b.def === id))) {
+      // First look for a tile where one more copy of any piece closes the set, as a player reads the map: beside a Warung
+      // and a Wifi that already touch, a new Pos Ronda does it. The hint names such a combo only when that tile exists
+      // (canClose in nextstep.ts); before this, the bot tried only beside the first Pos Ronda and sat at RT 2★ (hint, seed 1).
+      const spot = joinSpot(s, ids, cb.radius);
+      if (spot && count(s, spot.id) < capOf(spot.id) + 2 && s.res.rupiah - buildCost(s, def(spot.id)) >= buffer && place(s, spot.id, spot.x, spot.y).ok) { c.acts++; return; }
       const anchor = s.buildings.find((b) => b.def === ids[0])!;
       // At most a few copies, as for any other building: when the anchor has no free tile beside it, the copy lands
       // far away, and an uncapped bot bought one every tick (142 Wifi towers by week 400).

@@ -34,8 +34,8 @@ export const STAFF_EVENTS: EventDef[] = [
         label: 'Send someone out',
         send: { stat: 'gaul', base: 0.5, perPoint: 0.012 },
         outcomes: [
-          { weight: 1, res: { sabar: 5 }, result: 'Tea, jokes, and a promise with a date on it. They go home happy.' },
-          { weight: 1, res: { sabar: -5, viral: 4 }, result: 'Someone filmed it. The video is called "Kantor vs warga".' },
+          { weight: 1, res: { sabar: 3 }, result: 'Tea, jokes, and a promise with a date on it. They go home happy.' },
+          { weight: 1, res: { sabar: -9, viral: 4 }, result: 'Someone filmed it. The video is called "Kantor vs warga".' },
         ],
         result: '',
       },
@@ -52,7 +52,7 @@ export const STAFF_EVENTS: EventDef[] = [
         label: 'Have someone book it',
         send: { stat: 'jujur', base: 0.55, perPoint: 0.012 },
         outcomes: [
-          { weight: 1, incomePct: 1, result: 'Every rupiah is booked, with a receipt and a photo.' },
+          { weight: 1, incomePct: 0.5, result: 'Every rupiah is booked, with a receipt and a photo.' },
           { weight: 1, incomePct: 0.3, res: { sabar: -3 }, result: 'The envelope arrives lighter than it left.' },
         ],
         result: '',
@@ -70,8 +70,8 @@ export const STAFF_EVENTS: EventDef[] = [
         label: 'Send a crew',
         send: { stat: 'rajin', base: 0.55, perPoint: 0.012 },
         outcomes: [
-          { weight: 1, res: { sabar: 4 }, result: 'Every roof patched by sunset. The ladder survived too.' },
-          { weight: 1, res: { sabar: -1 }, incomePct: -0.15, result: 'Half the roofs, double the tarpaulin bill.' },
+          { weight: 1, res: { sabar: 2 }, result: 'Every roof patched by sunset. The ladder survived too.' },
+          { weight: 1, res: { sabar: -7 }, incomePct: -0.15, result: 'Half the roofs, double the tarpaulin bill.' },
         ],
         result: '',
       },
