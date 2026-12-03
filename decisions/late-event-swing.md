@@ -51,7 +51,7 @@ All nine types, seeds 1 to 6, median minutes at 1x (RT 3★ in weeks):
 | hint | 74.5 / 76 | 10.9 / 11.0 | 24.7 / 24.0 | 31.4 / 30.7 | 48.0 / 48.0 |
 | idle, random | unchanged | | | | |
 
-The shopkeeper's RW 2★ moves from 17.6 to 19.4 min; every other star is within a minute or earlier. The cheapskate goes further (its kampung is often short of Popularitas, so the free sides it takes cost less on Hajatan).
+The shopkeeper's RW 2★ moves from 17.6 to 19.4 min; every other star is within a minute or earlier. The cheapskate gets further on one more seed at each stage; its cause was not traced.
 
 ## Verdict
 
