@@ -3,7 +3,7 @@ import { EVENTS, INSPECTIONS, eventDef } from '../src/data/events';
 import { LINES } from '../src/data/lines';
 import { RIVAL_BASE, RIVAL_PER_YEAR, RIVAL_JITTER } from '../src/data/ranking';
 import { banjirProtection, checkChoice, checkRepair, eventCost, incomeShare, repair, resolveEvent } from '../src/sim/events';
-import { EVENT_STAGE_COST } from '../src/sim/balance';
+import { EVENT_STAGE_COST, EVENT_SWING_PRICE } from '../src/sim/balance';
 import { inspectionScore } from '../src/sim/inspection';
 import { score } from '../src/sim/ranking';
 import { place } from '../src/sim/rules';
@@ -126,6 +126,20 @@ describe('more events', () => {
     expect(eventCost(s, insp.choices[0])).toEqual({ rupiah: 0, orangDalam: 0 });
     s.stage.current = 'kecamatan';
     expect(eventCost(s, insp.choices[2]).orangDalam).toBe(rt.od * EVENT_STAGE_COST.kecamatan.od);
+  });
+
+  it('from the Kelurahan the Popularitas a paid side buys over the free side has a price: Sembako, -2 or +8', () => {
+    const s = newGame(1);
+    for (let i = 0; i < 12; i++) addBuilding(s, 'warung', i % 6, 2 + Math.floor(i / 6), 'active');
+    const sembako = eventDef('sembako')!;
+    const rt = eventCost(s, sembako.choices[1]).rupiah;
+    s.stage.current = 'kelurahan';
+    // A swing of 10 points at 0.1 weeks a point: a week of income, dearer than the stage floor of 0.3 weeks.
+    expect(eventCost(s, sembako.choices[1]).rupiah).toBe(Math.max(rt, incomeShare(s, EVENT_SWING_PRICE.kelurahan * 10)));
+    expect(eventCost(s, sembako.choices[1]).rupiah).toBeGreaterThan(incomeShare(s, EVENT_STAGE_COST.kelurahan.months));
+    expect(eventCost(s, sembako.choices[0])).toEqual({ rupiah: 0, orangDalam: 0 });
+    s.stage.current = 'rw';
+    expect(eventCost(s, sembako.choices[1]).rupiah).toBe(rt);
   });
 
   it('advice rolls different outcomes, each one moving a number, and every outcome is reachable', () => {
