@@ -65,7 +65,7 @@ export const MORE_EVENTS: EventDef[] = [
         label: 'Host them properly',
         cost: { rupiah: 300_000, incomeMonths: 0.4 },
         outcomes: [
-          { weight: 4, res: { sabar: 8 }, result: 'They build a real water point. The report says it was a workshop.' },
+          { weight: 4, res: { sabar: 10 }, result: 'They build a real water point. The report says it was a workshop.' },
           { weight: 3, res: { viral: 8 }, result: 'Posters, posters and a very good reel.' },
           { weight: 2, res: { sabar: 2 }, incomePct: -0.1, result: 'The programme needed a sponsor. You were it.' },
         ],
@@ -102,8 +102,8 @@ export const MORE_EVENTS: EventDef[] = [
         label: 'Permit it',
         outcomes: [
           { weight: 5, res: { sabar: 2 }, result: 'A great party. Leftovers for the whole gang.' },
-          { weight: 3, res: { sabar: -6, viral: 4 }, result: 'Sound system until 2 am. It trends, for the wrong reasons.' },
-          { weight: 2, res: { orangDalam: 1 }, result: 'A guest "thanks" the ronda. A favour is now owed to you.' },
+          { weight: 4, res: { sabar: -6, viral: 4 }, result: 'Sound system until 2 am. It trends, for the wrong reasons.' },
+          { weight: 1, res: { orangDalam: 1 }, result: 'A guest "thanks" the ronda. A favour is now owed to you.' },
         ],
         result: '',
       },
@@ -156,7 +156,7 @@ export const MORE_EVENTS: EventDef[] = [
         label: 'Take her on',
         outcomes: [
           { weight: 4, res: { orangDalam: 1 }, result: 'She fixes the files. She also knows who signs what.' },
-          { weight: 3, res: { sabar: -3 }, result: 'She spends the week on forms for forms.' },
+          { weight: 4, res: { sabar: -4 }, result: 'She spends the week on forms for forms.' },
           { weight: 2, res: { viral: 4 }, result: 'Her LinkedIn post about the kampung does numbers.' },
         ],
         result: '',
@@ -169,7 +169,7 @@ export const MORE_EVENTS: EventDef[] = [
     body: 'A man collects a "keamanan fee" from the shops. There is no receipt, only confidence. Pay?',
     when: { minMonth: 14, minStars: 1, chance: 0.1, cooldown: 14 },
     choices: [
-      { label: 'Refuse', res: { sabar: -3 }, result: 'He stares. The shops stare back, quietly.' },
+      { label: 'Refuse', res: { sabar: -3, viral: 2 }, result: 'He stares. The shops stare back, and someone films it.' },
       {
         label: 'Pay the fee',
         cost: { rupiah: 150_000, incomeMonths: 0.1 },
@@ -208,9 +208,11 @@ export const MORE_EVENTS: EventDef[] = [
       { label: 'Say thanks, no room', res: { sabar: -1 }, result: 'She teaches under a tree. A few kids follow her.' },
       {
         label: 'Give her the balai',
+        cost: { rupiah: 150_000, incomeMonths: 0.2 },
         outcomes: [
-          { weight: 6, res: { sabar: 6 }, result: 'Grades go up. The fan was broken the whole time.' },
-          { weight: 4, res: { viral: 6, sabar: 2 }, result: 'A kid wins a lomba. The kampung claims the credit.' },
+          { weight: 5, res: { sabar: 4 }, result: 'Grades go up. The fan was broken the whole time.' },
+          { weight: 3, res: { viral: 6, sabar: 1 }, result: 'A kid wins a lomba. The kampung claims the credit.' },
+          { weight: 2, res: { sabar: -3 }, result: 'The new fan trips the balai fuse. Saturday les becomes Saturday gelap.' },
         ],
         result: '',
       },
@@ -226,8 +228,8 @@ export const MORE_EVENTS: EventDef[] = [
     choices: [
       {
         label: 'Wait it out',
-        res: { sabar: -3 },
-        modifier: { label: 'Blackout', target: '*', incomeMult: 0.85, months: 2 },
+        res: { sabar: -1 },
+        modifier: { label: 'Blackout', target: '*', incomeMult: 0.9, months: 2 },
         result: 'Candles, gorengan and a lot of patience.',
       },
       { label: 'Rent a genset', cost: { rupiah: 300_000, incomeMonths: 0.5 }, res: { sabar: 2 }, result: 'The genset is loud, and so is the gratitude.' },
@@ -241,7 +243,7 @@ export const MORE_EVENTS: EventDef[] = [
     choices: [
       { label: 'Keep it to three hours', res: { sabar: -3 }, result: 'No decision. A second rapat is scheduled.' },
       { label: 'Serve snacks', cost: { rupiah: 100_000, incomeMonths: 0.15 }, res: { sabar: 5 }, result: 'Snacks end every argument. The agenda survives, barely.' },
-      { label: 'Vote by show of hands', cost: { orangDalam: 1 }, res: { sabar: 6, viral: 2 }, result: 'Hands rise before the question ends. The motion passes.' },
+      { label: 'Vote by show of hands', cost: { orangDalam: 3 }, res: { sabar: 6, viral: 2 }, result: 'Hands rise before the question ends. The motion passes.' },
     ],
   },
   {
@@ -251,7 +253,7 @@ export const MORE_EVENTS: EventDef[] = [
     when: { minMonth: 12, minStars: 1, chance: 0.1, cooldown: 14, needs: 'kantorRT' },
     choices: [
       { label: 'Skip the forms', res: { sabar: 1 }, result: 'Peace of mind, and no money.' },
-      { label: 'Fill in the forms', res: { sabar: -4 }, incomePct: 0.5, result: 'The grant lands. It is worth more than the nights you lost.' },
+      { label: 'Fill in the forms', res: { sabar: -4, viral: 3 }, incomePct: 0.45, result: 'The grant lands, and the banner photo does the rounds. It is worth more than the nights you lost.' },
     ],
   },
   {

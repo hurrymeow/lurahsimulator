@@ -41,7 +41,7 @@ const EVENTS: [id: string, name: string, body: string, choices: Choice[]][] = [
     ['Terima', ['Dia membereskan berkas. Dia juga tahu siapa tanda tangan apa.', 'Seminggu habis untuk formulir formulir.', 'Postingan LinkedIn-nya soal kampung ini laku keras.']],
   ]],
   ['pungli', 'Biaya Keamanan', 'Seorang pria menagih "biaya keamanan" ke toko-toko. Tak ada kuitansi, hanya rasa percaya diri. Bayar?', [
-    ['Tolak', 'Dia menatap. Toko-toko menatap balik, diam-diam.'],
+    ['Tolak', 'Dia menatap. Toko-toko menatap balik, dan ada yang merekam.'],
     ['Bayar biayanya', ['Tak terjadi apa-apa. Untuk sekarang.', 'Bulan depan dia datang lagi. Sekarang ada daftar tarif.']],
   ]],
   ['pangkalanOjol', 'Pangkalan Ojol', 'Para driver ojol mau pangkalan di pojok jalan. Janji menjaga kebersihan. Janji.', [
@@ -50,7 +50,7 @@ const EVENTS: [id: string, name: string, body: string, choices: Choice[]][] = [
   ]],
   ['lesGratis', 'Les Gratis', 'Seorang guru pensiunan menawarkan les gratis di balai tiap Sabtu. Dia hanya minta kipas yang jalan.', [
     ['Terima kasih, tak ada ruang', 'Dia mengajar di bawah pohon. Beberapa anak ikut.'],
-    ['Pinjamkan balai', ['Nilai naik. Kipasnya rusak dari awal.', 'Seorang anak juara lomba. Kampung mengklaim kreditnya.']],
+    ['Pinjamkan balai', ['Nilai naik. Kipasnya rusak dari awal.', 'Seorang anak juara lomba. Kampung mengklaim kreditnya.', 'Kipas barunya bikin sekring balai turun. Les Sabtu jadi gelap-gelapan.']],
   ]],
   ['padam', 'Pemadaman', 'Listrik mati satu blok. Pemberitahuannya bilang "pemeliharaan". Pemberitahuannya dipasang setelah mati.', [
     ['Tunggu saja', 'Lilin, gorengan, dan kesabaran banyak.', 'Mati listrik'],
@@ -63,7 +63,7 @@ const EVENTS: [id: string, name: string, body: string, choices: Choice[]][] = [
   ]],
   ['hibah', 'Proposal Hibah', 'Hibah dibuka. Syaratnya enam formulir, empat stempel, dan foto spanduk dari kegiatan yang diusulkan.', [
     ['Lewati formulirnya', 'Hati tenang, tanpa uang.'],
-    ['Isi formulirnya', 'Hibah cair. Nilainya lebih besar dari malam yang hilang.'],
+    ['Isi formulirnya', 'Hibah cair, dan foto spanduknya beredar. Nilainya lebih besar dari malam yang hilang.'],
   ]],
   ['lombaKampung', 'Lomba Kampung Terbaik', 'Lomba "kampung terbaik" dibuka. Kriteria penilaian: spanduk. Kriterianya dipasang di spanduk.', [
     ['Lewati', 'Kampung lain menang dengan spanduk bagus.'],
