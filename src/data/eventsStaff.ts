@@ -47,13 +47,13 @@ export const STAFF_EVENTS: EventDef[] = [
     body: 'A donor hands over a hibah in cash, at night. Someone has to count it and book it.',
     when: { minMonth: 16, minStars: 1, chance: 0.08, cooldown: 36 },
     choices: [
-      { label: 'Give it back', res: { sabar: 2 }, result: 'The donor is offended. The warga are impressed.' },
+      { label: 'Give it back', res: { sabar: 2, viral: 2 }, result: 'The donor is offended. The warga are impressed, and say so online.' },
       {
         label: 'Have someone book it',
         send: { stat: 'jujur', base: 0.55, perPoint: 0.012 },
         outcomes: [
           { weight: 1, incomePct: 0.5, result: 'Every rupiah is booked, with a receipt and a photo.' },
-          { weight: 1, incomePct: 0.3, res: { sabar: -3 }, result: 'The envelope arrives lighter than it left.' },
+          { weight: 1, incomePct: 0.2, res: { sabar: -3 }, result: 'The envelope arrives lighter than it left.' },
         ],
         result: '',
       },
@@ -70,8 +70,8 @@ export const STAFF_EVENTS: EventDef[] = [
         label: 'Send a crew',
         send: { stat: 'rajin', base: 0.55, perPoint: 0.012 },
         outcomes: [
-          { weight: 1, res: { sabar: 2 }, result: 'Every roof patched by sunset. The ladder survived too.' },
-          { weight: 1, res: { sabar: -7 }, incomePct: -0.15, result: 'Half the roofs, double the tarpaulin bill.' },
+          { weight: 1, res: { sabar: 2, viral: 3 }, result: 'Every roof patched by sunset. The rooftop photo does the rounds.' },
+          { weight: 1, res: { sabar: -6 }, incomePct: -0.15, result: 'Half the roofs, double the tarpaulin bill.' },
         ],
         result: '',
       },

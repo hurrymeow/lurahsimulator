@@ -100,12 +100,12 @@ const EVENTS: [id: string, name: string, body: string, choices: Choice[]][] = [
     ['Kirim orang keluar', ['Teh, canda, dan janji yang ada tanggalnya. Mereka pulang senang.', 'Ada yang merekam. Videonya berjudul "Kantor vs warga".']],
   ]],
   ['hibahTunai', 'Hibah Tunai', 'Seorang donatur menyerahkan hibah tunai, dalam amplop, malam-malam. Harus ada yang menghitung dan membukukannya.', [
-    ['Kembalikan', 'Donaturnya tersinggung. Warganya terkesan.'],
+    ['Kembalikan', 'Donaturnya tersinggung. Warganya terkesan, dan bilang begitu di medsos.'],
     ['Suruh orang membukukan', ['Tiap rupiah tercatat, lengkap dengan kuitansi dan foto.', 'Amplopnya tiba lebih tipis daripada saat berangkat.']],
   ]],
   ['atapBocor', 'Atap Bocor', 'Selepas badai, atap bocor di sepanjang gang. Memperbaikinya butuh seharian memanjat. Siapa yang memimpin?', [
     ['Ember untuk semua', 'Ember plastik, senyum plastik.'],
-    ['Kirim kru', ['Semua atap tertambal sebelum magrib. Tangganya juga selamat.', 'Separuh atap, tagihan terpal dua kali lipat.']],
+    ['Kirim kru', ['Semua atap tertambal sebelum magrib. Foto dari atas genteng beredar.', 'Separuh atap, tagihan terpal dua kali lipat.']],
   ]],
 ];
 

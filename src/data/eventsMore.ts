@@ -28,9 +28,9 @@ export const MORE_EVENTS: EventDef[] = [
       {
         label: 'Allow it',
         outcomes: [
-          { weight: 5, res: { viral: 6 }, incomePct: 0.15, result: 'Best barista in the kampung. Customers come for him.' },
+          { weight: 4, res: { viral: 6 }, incomePct: 0.15, result: 'Best barista in the kampung. Customers come for him.' },
           { weight: 3, res: { sabar: 1 }, result: 'Fine. Nobody notices, which counts as success.' },
-          { weight: 2, res: { sabar: -4 }, incomePct: -0.05, result: 'He sleeps in class and the gorengan burns.' },
+          { weight: 3, res: { sabar: -6 }, incomePct: -0.05, result: 'He sleeps in class and the gorengan burns.' },
         ],
         result: '',
       },
