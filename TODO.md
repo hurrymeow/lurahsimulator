@@ -25,26 +25,27 @@ Feel items from an agent playtest on 2026-11-25: RT by hand at 412px in id, then
   - **Waits on the owner:** should target 6 count random events only (as its Pass column measures today, and passing) or every blocking card?
   - `open · — · — · done when:` the owner picks target 6's scope, and a run meets it.
 
-- [ ] **Bots answer events by fixed rule, so no measure shows a real dilemma.**
-  - Problem: the safety bot always takes the dearest option it can afford and every other type takes the free first option, so a check such as "no option is picked by every climbing bot" passes whatever the prices are (`decisions/late-event-costs.md`).
-  - Why: event cards are the game's main moments of choice; without a bot that weighs them, a balance change to events cannot be judged by the scorecard.
-  - Suggested solution: an event policy that puts Rupiah (in months of net income), Popularitas and Orang Inside on one scale and picks the best expected value, for at least the builder and hint types. Log the pick per card in the timeline.
-  - Done in #502: the timeline logs every pick, and the builder weighs each card (`'value'` policy). The hint bot keeps the free first option until the Tongkrongan hint gap (below) is fixed. It shows 28 of 30 Kelurahan cards always get the same answer; the four Kecamatan visits (86 cards) always go to option 1, because 0.3 weeks of income is cheap next to 1 to 4 Popularitas (`decisions/value-event-bot.md`).
-  - Hint bot on `'value'` since #504 (the hint gap is fixed).
-  - Done in #506: the value bot prices inspection prep by the reward it adds over a bar. Kampung Bersih and Ketertiban warnings now split across all three options; Kampung Sehat and Digital always take the free one (new item below) (`decisions/inspection-prep-value.md`).
-  - Seeds 1 to 12 (2026-12-03, main after #506): 27 of 34 late cards (builder) and 29 of 34 (hint) always get the same answer. Besides Sehat and Digital, about 22 random cards always go to option 1 (pay), each seen 2 to 11 times; only Kampung Bersih, Ketertiban, Tim Audit, Rapat Warga, Musim Pindahan, Lomba Kampung and Startup Pilot split.
-  - Weight check (builder, seeds 1 to 12, Popularitas weight 0.05, 0.1 and 0.2 weeks a point): 20 random cards get the same answer under all three, so the verdict is not the bot's weight. Two causes. (1) Staff sends cost nothing: the send is a free gamble whose success adds Popularitas and a stat point, against a safe option that always loses a little (Protes Warga: −3 safe, +5 or −5 and Viral on a send). (2) Paid fixes are cheap next to their swing: 0.3 weeks of income buys 5 to 10 Popularitas (Truk Sampah −4 vs +3, Sembako −2 vs +8). Robust: atapBocor, banjir (free), cabai, cctv, hajatan, hibah, hibahTunai, kerjaBakti, lesGratis, magang, padam, partTime, pasarMalam, pbb, protesWarga, sembako, sisaAnggaran, truckSampah.
-  - Done in #509: from the Kelurahan a paid option costs 0.1 weeks of income per point of Popularitas it buys over the free side (`EVENT_SWING_PRICE`), and ten gambles and sends have an expected Popularitas near the safe side's. Builder and hint pooled, seeds 1 to 6: one-answer late cards 26 to 18 (seen 5+ times: 17 to 10). All nine types keep their stars (`decisions/late-event-swing.md`).
-  - Done in #511: Hajatan, Hibah, KKN, Les Gratis, Magang, Padam, Pungli and Rapat Warga now go either way (Les Gratis costs the fan and can go wrong; the Rapat Warga vote costs 3 Orang Inside; Hibah's forms and Pungli's refusal carry Viral). Builder and hint pooled, seeds 1 to 12: late cards seen 5+ times with one answer 15 to 5. All nine types keep their stars (`decisions/late-event-cards-2.md`).
-  - Left, seen 5+ times with one answer (seeds 1 to 12): Atap Bocor (always keep it, 15 times), Hibah Tunai (always send, 15), Part Time (always allow, 17); cause not traced. Kampung Sehat and Digital are their own item. The bots' Popularitas stays in 53 to 72, so the split rests on Viral at its cap and the Orang Inside stock.
-  - `claimed · Claude (sweep) · 2026-12-02 · done when:` from the Kelurahan on no option wins on every card it appears on (builder and hint, seeds 1 to 6).
-
 - [ ] **Kampung Sehat and Kampung Digital inspections always pass from the RW on.**
   - Problem: from the RW on the kampung scores 78 to 93 for Digital (WiFi at 3 towers, Viral at 30 and tertib all at full marks) and 65 to 93 for Sehat (drainage, Perut and health posts at or near full). Their warning shortcuts never change the result, so the free option wins every time. Doubling what the count criteria need from the Kelurahan left both over 70.
   - Why: an inspection should be a moment of risk; two of the four teams are a formality for the second half of the game.
   - Suggested solution: a design call on what a Kelurahan team reads, for example per-resident coverage (WiFi and health posts per 100 residents) or criteria that grow with the map (parkir liar per RT). Keep the 70 and 45 bars in GAME-DESIGN.md, or change them there with a decisions note.
   - Source: `decisions/inspection-prep-value.md`.
   - `open · — · — · done when:` with the value bot (builder and hint, seeds 1 to 6), Sehat and Digital warnings from the Kelurahan on get more than one answer.
+
+- [ ] **The value bot never repaints for Lomba Kelurahan.**
+  - Problem: `choiceValue` (tests/scorecard/driver.ts) ignores an option's `fx`, so "Repaint every gate" (×1.5 lomba score for a week) looks like Rp 2.5 million for Viral +3. The builder and hint always enter as they are (6 of 6, seeds 1 to 12).
+  - Why: the scorecard cannot judge the lomba repaint, and a balance change to the Lomba Kelurahan prize would not show in the bots.
+  - Suggested solution: value `fx.lombaScoreMult` as the expected prize gain (prize difference across the lomba bars, as inspection prep is valued in #506).
+  - Source: `decisions/late-event-cards-3.md` (Seen, not changed).
+  - `open · — · — · done when:` with the value bot (builder and hint, seeds 1 to 12) Lomba Kelurahan gets more than one answer, or a decisions note shows repainting never pays.
+
+- [ ] **PBB always gets "pay on time".**
+  - Problem: from the Kelurahan, paying the PBB bill on time costs about 0.1 weeks of income net, paying late with the fine 0.3, in every state the builder and hint reach (6 of 6 picks, seeds 1 to 12).
+  - Why: every other late card now depends on the kampung's state; PBB is the last plain card with a right answer.
+  - Suggested solution: first a design call. A bill with a right answer may be intended satire. If not, give paying late a lever (for example a smaller fine but a Popularitas or Viral cost that depends on the kampung).
+  - Source: `decisions/late-event-cards-3.md` (Seen, not changed).
+  - **Waits on the owner:** should PBB be a dilemma or stay a plain bill?
+  - `open · — · — · done when:` the owner decides; if a dilemma, PBB gets more than one answer (builder and hint, seeds 1 to 12).
 
 - [ ] **Fix the remaining scorecard Fails that have a clear cause.**
   - Problem: the scorecard of 2026-11-04 reads 3 Pass, 14 Fail, 10 Unknown. Still failing with a cause: Viral pinned at 100 from B2 on (5, claimed: #319 adds a soft cap; B0 and B1 sit at 0 before any Viral source), goal gaps over the band (7, 10), novelty gaps (11), one reward kind per star (12), cash piles up for up to 52 min with no late sink (14), income outruns costs (15), Pencitraan never reaching Kel 1★ (17), Hint reader finds only 41% of combos (21, bar 65 to 85%). Kelurahan 2★ and 3★ still miss the goal-gap limit by 40 to 136 s (`decisions/second-rt-load.md`, cause not traced).
@@ -72,6 +73,7 @@ Feel items from an agent playtest on 2026-11-25: RT by hand at 412px in id, then
 
 ## Done
 
+- [x] **Bots answer events by fixed rule, so no measure shows a real dilemma.** The builder and hint now weigh each card on one scale (`'value'` policy: Rupiah in weeks of income, Popularitas, Orang Inside, Viral, inspection prep by its reward), and the timeline logs every pick. Retuned: paid options from the Kelurahan pay 0.1 weeks per Popularitas point bought (`EVENT_SWING_PRICE`), gambles and sends evened, 21 cards adjusted. Builder and hint, seeds 1 to 12, late cards seen 5+ times with one answer: 15 after #509, 4 now (Kampung Sehat and Digital, own item; PBB and Lomba Kelurahan, new items). All nine types keep their stars. #502, #504, #506, #509, #511, #513; `decisions/value-event-bot.md`, `decisions/late-event-swing.md`, `decisions/late-event-cards-2.md`, `decisions/late-event-cards-3.md`.
 - [x] **The hint names a combo whose pieces all stand but cannot be joined.** `easiestCombo` now names a fully built combo only if it can still close (pieces together, or a free legal tile for one more copy). The hint reader reaches RT 3★ at a median 79 weeks instead of 98 on seeds 1 to 6; seed 6 no longer stalls at RT 2★; the hint bot now weighs event cards. #504, `decisions/hint-joinable-combo.md`.
 - [x] **Late event choices cost nothing.** From the Kelurahan on a paid option costs at least 0.3 months of net income (0.4 at the Kecamatan) and 3x (4x) its Orang Inside; free options stay free. Late paid options went from a median 0.04 months and 1 Orang Inside to at least 0.3 months and a median 3; star times unchanged for all nine types. The bot-pick check could not tell (fixed bot rules), so it was judged on price; a value-aware event bot is a new Later item. #498, `decisions/late-event-costs.md`.
 - [x] **The promotion has no visual payoff.** Accepting an SK plays its own 2.6 s beat: the Surat Keputusan drops in, a SAH stamp lands with the fanfare, the camera pulls back from the old zoom over the grown map, then the goal pill pops. No card shows until it ends; a tap skips it; effects off shows it still. The beat does not point at the new land yet (Not fixed in the decision). #496, `decisions/promotion-beat.md`.
