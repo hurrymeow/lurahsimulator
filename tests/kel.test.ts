@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { YEAR_SCALE } from '../src/sim/calendar';
+import { RANKING_WEEKS, WEEKS_PER_MONTH, YEAR_SCALE, monthOfYear } from '../src/sim/calendar';
+import { eventDef } from '../src/data/events';
 import { activeCombos } from '../src/sim/combos';
 import { resolveEvent } from '../src/sim/events';
 import { assign, liveJobs } from '../src/sim/jobs';
@@ -144,8 +145,26 @@ describe('Tim Audit', () => {
     s.pendingEvent = 'lombaKelurahan';
     resolveEvent(s, [], 1);
     expect(areaScore(s)).toBeGreaterThan(plain);
-    s.month += 2;
+    s.month += WEEKS_PER_MONTH + 1;
     expect(areaScore(s)).toBe(plain);
+  });
+
+  it('a Lomba Kelurahan repaint stands at the ranking that closes its month', () => {
+    // GAME-DESIGN.md: paint raises the score for one month. The event comes in a quarter's last month, so that month
+    // always ends on a ranking (decisions/lomba-repaint-ranking.md). Before, a one-week boost never met one.
+    const months = eventDef('lombaKelurahan')!.when.months!;
+    for (const m of months) {
+      for (let week = 0; week < WEEKS_PER_MONTH; week++) {
+        const s = kel(1);
+        s.month = 4 * 12 * WEEKS_PER_MONTH + m * WEEKS_PER_MONTH + week;
+        expect(monthOfYear(s.month)).toBe(m);
+        const plain = areaScore(s);
+        s.pendingEvent = 'lombaKelurahan';
+        resolveEvent(s, [], 1);
+        s.month = Math.ceil(s.month / RANKING_WEEKS) * RANKING_WEEKS;
+        expect(areaScore(s)).toBeGreaterThan(plain);
+      }
+    }
   });
 });
 

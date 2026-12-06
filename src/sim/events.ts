@@ -258,7 +258,8 @@ export function resolveEvent(s: GameState, fx: Fx, choiceIdx: number, staffId?: 
   if (c.inspectPrep && s.inspection) s.inspection.prep += c.inspectPrep;
   const efx = (c as StageEventChoice).fx;
   if (efx?.letterMult) s.rw.letterMult = { mult: efx.letterMult, until: s.month + (efx.months ?? 1) };
-  if (efx?.lombaScoreMult) s.kel.lomba = { mult: efx.lombaScoreMult, until: s.month + (efx.months ?? 1) };
+  // One calendar month, and the quarterly ranking that closes it (the event comes in a quarter's last month).
+  if (efx?.lombaScoreMult) s.kel.lomba = { mult: efx.lombaScoreMult, until: s.month + (efx.months ?? 1) * WEEKS_PER_MONTH };
   if (efx?.cleanAudit) s.kel.cleanAudits += efx.cleanAudit;
   if (efx?.sabarPerWacanaNoReceipt) {
     const bare = wacanaNoReceipt(s);
