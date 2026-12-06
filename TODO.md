@@ -30,14 +30,9 @@ Feel items from an agent playtest on 2026-11-25: RT by hand at 412px in id, then
   - Why: an inspection should be a moment of risk; two of the four teams are a formality for the second half of the game.
   - Suggested solution: a design call on what a Kelurahan team reads, for example per-resident coverage (WiFi and health posts per 100 residents) or criteria that grow with the map (parkir liar per RT). Keep the 70 and 45 bars in GAME-DESIGN.md, or change them there with a decisions note.
   - Source: `decisions/inspection-prep-value.md`.
+  - Measured 2026-12-06 (builder and hint, seeds 1 to 6, every 6th week from the Kelurahan; 10th / 50th / 90th percentile): residents 253 / 357 / 450, WiFi towers 3 / 4 / 5, health posts 2 / 7 / 7, Popularitas points 13 / 15 / 18; drainage, Perut, tertib and Viral all at 25. So each team is 65 plus one count criterion. Per-resident coverage alone would need about 3 towers and 3 health posts per 100 residents (about 13 each at 450 residents) before half the visits fall under 70, and Posyandu and Puskesmas Pembantu are capped at 2 each. A fair version needs a choice of what the Kelurahan teams read, not a retune.
+  - **Waits on the owner:** what should the Kampung Sehat and Digital teams read from the Kelurahan on?
   - `open · — · — · done when:` with the value bot (builder and hint, seeds 1 to 6), Sehat and Digital warnings from the Kelurahan on get more than one answer.
-
-- [ ] **The value bot never repaints for Lomba Kelurahan.**
-  - Problem: `choiceValue` (tests/scorecard/driver.ts) ignores an option's `fx`, so "Repaint every gate" (×1.5 lomba score for a week) looks like Rp 2.5 million for Viral +3. The builder and hint always enter as they are (6 of 6, seeds 1 to 12).
-  - Why: the scorecard cannot judge the lomba repaint, and a balance change to the Lomba Kelurahan prize would not show in the bots.
-  - Suggested solution: value `fx.lombaScoreMult` as the expected prize gain (prize difference across the lomba bars, as inspection prep is valued in #506).
-  - Source: `decisions/late-event-cards-3.md` (Seen, not changed).
-  - `open · — · — · done when:` with the value bot (builder and hint, seeds 1 to 12) Lomba Kelurahan gets more than one answer, or a decisions note shows repainting never pays.
 
 - [ ] **PBB always gets "pay on time".**
   - Problem: from the Kelurahan, paying the PBB bill on time costs about 0.1 weeks of income net, paying late with the fine 0.3, in every state the builder and hint reach (6 of 6 picks, seeds 1 to 12).
@@ -73,6 +68,7 @@ Feel items from an agent playtest on 2026-11-25: RT by hand at 412px in id, then
 
 ## Done
 
+- [x] **The value bot never repaints for Lomba Kelurahan.** A game bug under the bot gap: the ×1.5 area score lasted one week and the event came in months 7 and 10, so it never met a quarterly ranking and the repaint did nothing. It now lasts one month (GAME-DESIGN.md) through the ranking that closes it, and the event comes in months 8 and 11. The value bot prices it by the ranking swing; the builder and hint win 168 of 175 Kelurahan rankings and lead the rival by 15 to 20% at every lomba, so declining is right. All nine types keep their stars. #515, `decisions/lomba-repaint-ranking.md`.
 - [x] **Bots answer events by fixed rule, so no measure shows a real dilemma.** The builder and hint now weigh each card on one scale (`'value'` policy: Rupiah in weeks of income, Popularitas, Orang Inside, Viral, inspection prep by its reward), and the timeline logs every pick. Retuned: paid options from the Kelurahan pay 0.1 weeks per Popularitas point bought (`EVENT_SWING_PRICE`), gambles and sends evened, 21 cards adjusted. Builder and hint, seeds 1 to 12, late cards seen 5+ times with one answer: 15 after #509, 4 now (Kampung Sehat and Digital, own item; PBB and Lomba Kelurahan, new items). All nine types keep their stars. #502, #504, #506, #509, #511, #513; `decisions/value-event-bot.md`, `decisions/late-event-swing.md`, `decisions/late-event-cards-2.md`, `decisions/late-event-cards-3.md`.
 - [x] **The hint names a combo whose pieces all stand but cannot be joined.** `easiestCombo` now names a fully built combo only if it can still close (pieces together, or a free legal tile for one more copy). The hint reader reaches RT 3★ at a median 79 weeks instead of 98 on seeds 1 to 6; seed 6 no longer stalls at RT 2★; the hint bot now weighs event cards. #504, `decisions/hint-joinable-combo.md`.
 - [x] **Late event choices cost nothing.** From the Kelurahan on a paid option costs at least 0.3 months of net income (0.4 at the Kecamatan) and 3x (4x) its Orang Inside; free options stay free. Late paid options went from a median 0.04 months and 1 Orang Inside to at least 0.3 months and a median 3; star times unchanged for all nine types. The bot-pick check could not tell (fixed bot rules), so it was judged on price; a value-aware event bot is a new Later item. #498, `decisions/late-event-costs.md`.
