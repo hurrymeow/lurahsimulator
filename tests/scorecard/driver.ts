@@ -14,6 +14,11 @@ import { demolish, checkPlace, checkSkipPermit, checkUpgrade, place, requirement
 import { COMBO_HINT_MONTH, easiestCombo, nextStep } from '../../src/sim/nextstep';
 import { hasProblem } from '../../src/sim/problems';
 import { inspectionScore } from '../../src/sim/inspection';
+import { areaScore, rivalYear } from '../../src/sim/ranking';
+import { lombaMult } from '../../src/sim/kel';
+import { RANKING_WEEKS } from '../../src/sim/calendar';
+import { LOSE, RIVAL_BASE, RIVAL_PER_YEAR, RIVAL_SCALE, RIVAL_TRACK, WIN } from '../../src/data/ranking';
+import type { StageEventChoice } from '../../src/data/higher';
 import { checkRealisasi, realisasiCost, startRealisasi } from '../../src/sim/realisasi';
 import { REALISASI } from '../../src/data/realisasi';
 import { acceptSK, canPromote, nextStarChecklist } from '../../src/sim/stages';
@@ -280,6 +285,18 @@ export function choiceValue(s: GameState, ch: EventChoice): number {
   const now = ch.inspectPrep && s.inspection ? inspectionScore(s).total : 0;
   const prep = ch.inspectPrep && s.inspection ? reward(Math.min(100, now + ch.inspectPrep)) - reward(now) : 0;
   let v = -cost.rupiah / net - cost.orangDalam * wOd + res(ch.res) + (ch.incomePct ?? 0) + prep;
+  // A Lomba Kelurahan repaint multiplies the area score at the next ranking: worth the win-lose swing when it turns a
+  // loss into a win against the rival's expected score (no jitter), nothing when the kampung wins or loses anyway.
+  const lomba = (ch as StageEventChoice).fx?.lombaScoreMult;
+  if (lomba) {
+    const stage = s.stage.current;
+    const year = Math.floor(s.month / RANKING_WEEKS) + 1;
+    let them = (RIVAL_BASE + RIVAL_PER_YEAR * rivalYear(s, year)) * RIVAL_SCALE[stage];
+    const prev = s.ranking.filter((r) => r.tier === stage).at(-1);
+    if (stage !== 'rt' && prev) them = Math.max(them, prev.us * RIVAL_TRACK);
+    const us = areaScore(s) / lombaMult(s);
+    if (us <= them && us * lomba > them) v += res(WIN) - res(LOSE);
+  }
   if (ch.modifier) {
     const total = s.buildings.reduce((n, b) => n + buildingIncome(s, b), 0) || 1;
     const share = ch.modifier.target === '*' ? 1 : s.buildings.filter((b) => b.def === ch.modifier!.target).reduce((n, b) => n + buildingIncome(s, b), 0) / total;

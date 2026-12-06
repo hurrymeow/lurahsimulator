@@ -246,7 +246,8 @@ export const KEL_EVENTS: StageEventDef[] = [
     name: 'Lomba Kelurahan',
     body: 'Judges grade every RW for cleanliness. Paint counts for a lot.',
     gate: K1,
-    when: { months: [7, 10], minMonth: 36, chance: 0.5, cooldown: 12 },
+    // The last month of a quarter, so the repaint stands at the ranking that closes it.
+    when: { months: [8, 11], minMonth: 36, chance: 0.5, cooldown: 12 },
     choices: [
       { label: 'Enter as you are', res: { sabar: -1 }, result: 'Judged on the usual condition. The usual result.' },
       {

@@ -46,8 +46,8 @@ function nextBudget(s: GameState): number {
 /** Wacana with no receipt: announced, and the paperwork has gone stale. */
 export const wacanaNoReceipt = (s: GameState): number => s.wacana.filter((w) => w.times > 0 && s.month - w.lastAnnounced >= RECEIPT_MONTHS).length;
 
-/** Multiplier on the area score while a Lomba Kelurahan entry stands. */
-export const lombaMult = (s: GameState): number => (s.kel.lomba && s.month < s.kel.lomba.until ? s.kel.lomba.mult : 1);
+/** Multiplier on the area score while a Lomba Kelurahan entry stands: through the ranking at the end of its month. */
+export const lombaMult = (s: GameState): number => (s.kel.lomba && s.month <= s.kel.lomba.until ? s.kel.lomba.mult : 1);
 
 /** Multiplier on a building's upkeep from combos that raise it. */
 export function comboUpkeepMult(s: GameState, b: Building): number {
