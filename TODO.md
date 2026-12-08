@@ -25,6 +25,14 @@ Feel items from an agent playtest on 2026-11-25: RT by hand at 412px in id, then
   - **Waits on the owner:** should target 6 count random events only (as its Pass column measures today, and passing) or every blocking card?
   - `open · — · — · done when:` the owner picks target 6's scope, and a run meets it.
 
+- [ ] **Aman sits at 0 from the RW on.**
+  - Problem: Aman is 70 less 0.3 per resident above 15 (GAME-DESIGN.md §2). The crowd alone passes 70 at about 250 residents, and preman (−4 each) only turn while Aman is under 60, so they then grow to the 15% cap. The builder, safety-first, honest and shopkeeper all sit at Aman 0 for 90%+ of their RW and Kelurahan weeks (seeds 1 to 10). Pos Ronda (+2) and lamps (+3) cannot keep up.
+  - Why: GAME-DESIGN.md §8 item 5 wants Aman between 20 and 90 for most of the run, and Sejahtera averages it in, so the meter the 2045 bar shows reads a third low.
+  - Suggested solution: scale the crowd weight by stage as the Kecamatan already does (0.1), or make Aman a coverage measure (residents per Pos Ronda and lamp). Numbers are in `decisions/scorecard-traces-5-17-20.md`.
+  - Source: `decisions/scorecard-traces-5-17-20.md` (row 5).
+  - **Waits on the owner:** the formula is fixed in GAME-DESIGN.md §2. Should Aman's crowd weight shrink with the stage (and by how much), or stay a late pressure?
+  - `open · — · — · done when:` the owner picks; then Aman spends most of the RW and Kelurahan between 20 and 90 for the builder (seeds 1 to 10), or row 5 reads Aman only where the owner says it applies.
+
 - [ ] **Kampung Sehat and Kampung Digital inspections always pass from the RW on.**
   - Problem: from the RW on the kampung scores 78 to 93 for Digital (WiFi at 3 towers, Viral at 30 and tertib all at full marks) and 65 to 93 for Sehat (drainage, Perut and health posts at or near full). Their warning shortcuts never change the result, so the free option wins every time. Doubling what the count criteria need from the Kelurahan left both over 70.
   - Why: an inspection should be a moment of risk; two of the four teams are a formality for the second half of the game.
@@ -43,7 +51,7 @@ Feel items from an agent playtest on 2026-11-25: RT by hand at 412px in id, then
   - `open · — · — · done when:` the owner decides; if a dilemma, PBB gets more than one answer (builder and hint, seeds 1 to 12).
 
 - [ ] **Fix the remaining scorecard Fails that have a clear cause.**
-  - Problem: the scorecard of 2026-12-07 (local, seeds 1 to 10, main after #515) reads 14 Pass, 10 Fail, 3 Unknown. Still failing: meters pinned (5: Viral in B0 to B2, Aman 100% in B3 and B4), goal gaps (7), the long horizon (8), content depth (11), Kecamatan 2★ and 3★ rewards (12), income outruns costs 3x a stage (15), RT 3★ spread 1.34x (17, bar 1.3x), Pencitraan not faster (19), B3 action peak 49 (20, bar 44), random placer combos (21). Each has its status in `decisions/scorecard-2026-12-07.md`. Content or design waits: 11 and 12 (Act 3, Kecamatan slice 2), 19 (no endings yet). Small margins to try next: 17 and 20.
+  - Problem: the scorecard of 2026-12-07 (local, seeds 1 to 10, main after #515) reads 14 Pass, 10 Fail, 3 Unknown. Still failing: meters pinned (5: Viral in B0 to B2, Aman 100% in B3 and B4), goal gaps (7), the long horizon (8), content depth (11), Kecamatan 2★ and 3★ rewards (12), income outruns costs 3x a stage (15), RT 3★ spread 1.34x (17, bar 1.3x), Pencitraan not faster (19), B3 action peak 49 (20, bar 44), random placer combos (21). Each has its status in `decisions/scorecard-2026-12-07.md`. Content or design waits: 11 and 12 (Act 3, Kecamatan slice 2), 19 (no endings yet). Rows 5 (Aman), 17 and 20 traced 2026-12-08: each needs a design call (new Aman item; safety pays less than shops at the RT; the burst after the Kelurahan promotion) (`decisions/scorecard-traces-5-17-20.md`).
   - Why: each Fail is a place the game is too easy, too flat or can strand a player.
   - Suggested solution: one small PR per row, each proved by a Nightly rerun. Cash sink and late Popularitas sources are content, so check them against the Act 2 plan first.
   - Source: `scorecard/scorecard.md`; `decisions/rt-3star-pace.md`; `decisions/combo-stack-cap.md`; `decisions/cheapskate-bar.md`
