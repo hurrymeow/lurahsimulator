@@ -135,7 +135,8 @@ export async function goldCells(page: Page): Promise<number[]> {
       for (let x = 0; x < cv.width; x++) {
         const i = (y * cv.width + x) * 4;
         const r = px[i], g = px[i + 1], b = px[i + 2];
-        if (r > 150 && g > 120 && b < 0.5 * Math.min(r, g)) hits[Math.floor(y / k / cell) * cols + Math.floor(x / k / cell)]++;
+        // Gold over the light road-fed tint reads about (211, 205, 105), so blue may reach 0.6 of red and green.
+        if (r > 150 && g > 120 && b < 0.6 * Math.min(r, g)) hits[Math.floor(y / k / cell) * cols + Math.floor(x / k / cell)]++;
       }
     const need = (cell * k) ** 2 * 0.3;
     return hits.map((h): number => (h >= need ? 1 : 0)).concat([cols]);
@@ -161,7 +162,7 @@ export function tintSpots(before: number[], after: number[], box: { x: number; y
  * Taps the map until the placement bar's Place button turns on, then taps it. The gold combo tint comes first, so a
  * named combo's piece goes beside its partner as a player would put it; then rings round the map's middle.
  */
-async function placeOnMap(page: Page): Promise<boolean> {
+async function placeOnMap(page: Page, before: number[]): Promise<boolean> {
   const box = (await page.locator('#map').boundingBox())!;
   const cx = box.x + box.width / 2;
   const cy = box.y + box.height / 2;
@@ -174,9 +175,8 @@ async function placeOnMap(page: Page): Promise<boolean> {
   // Tap the map, never the Place/Cancel float that sits under the last tile tried: a tap on its ✕ ended placing,
   // and from the 5th Rumah on every build failed that way (decisions/screen-bot-taps-float.md).
   const onMap = (x: number, y: number): Promise<boolean> => page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.id === 'map', [x, y]);
-  // The free tiles, gold ones among them, glow only once the building is on the map, so the first tap comes before
-  // the look for gold.
-  const before = await goldCells(page);
+  // The free tiles, gold ones among them, glow once a card is picked (#491), so `before` is read before the pick (in
+  // `act`), and the look for gold waits for the first tap, which also draws the building in hand.
   let tint: [number, number][] = [];
   let looked = false;
   for (let i = 0; i < Math.min(spots.length, 160) + tint.length; i++) {
@@ -213,8 +213,10 @@ export async function act(page: Page, action: Action): Promise<boolean> {
       if (await tabs.count()) await tabs.nth(i).click();
       const card = page.locator('#sheet .build-row', { has: page.locator('.card-title strong', { hasText: action.name }) }).locator('.card-btn');
       if (await card.count()) {
+        // The map's pixels with nothing in hand: the sheet covers the screen, not the canvas.
+        const before = await goldCells(page);
         await card.first().click();
-        return placeOnMap(page);
+        return placeOnMap(page, before);
       }
     }
     return false;
