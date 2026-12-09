@@ -67,11 +67,12 @@ Feel items from an agent playtest on 2026-11-25: RT by hand at 412px in id, then
   - `claimed · Claude (sweep) · 2026-11-17 · done when:` each balance row passes or has a stated reason in decisions/.
 
 - [ ] **The Nightly screen bot fails every night.**
-  - Problem: `screen-bot (screenbot-412-en)` scores 3 of 46 checkpoints (bar 90%) and does not reach RT 3★; `screenbot-360-id` stops on a click timeout after about 5 min. Both have failed on every Nightly since 2026-11-14 at least, so the Nightly is always red and a new failure there goes unseen.
+  - Problem: neither screen-bot job reaches RT 3★ (Nightly 48224947636, before #519: 412-en 19 of 56 checkpoints, 360-id 33 of 71; bar 90%). Both have failed on every Nightly since 2026-11-14 at least, so the Nightly is always red and a new failure there goes unseen.
   - Why: the screen bot is the only check that a player who reads only the screen can follow the goals (docs/plans/first-2h-playtest.md T2). Red every night, it checks nothing.
   - Suggested solution: read the bot's CSV artifact (time, visible goal, chosen action, verdict) for the first wrong checkpoint at 412-en. Tell a bot gap (it cannot see tint, `decisions/scorecard-bot-fixes-nightly.md`) from a real screen gap, fix the bot or the screen, and find the 360-id click that times out. Artifacts can only be fetched by a person or a session with artifact access; otherwise reproduce locally with `SCREEN_BOT=1 npx playwright test --project=screenbot-412-en`.
   - Source: Nightly runs 44216009370 and 44432894622; `decisions/nightly-under-20.md`
   - Taken over 2026-12-01 by the daily sweep: the 2026-11-23 claim has no open PR and no commit to the screen bot since.
+  - Done in #519: the bot found no combo spot since #491 (the spots glow on the card pick, so its before-picture already held the gold), and a mid-round tip card crashed it. Locally 412-en went 19 of 56 to 64 of 79 right (81%), 360-id 33 of 71 to 81 of 87 (93%). Next gap: neither reaches RT 3★, because Sayur Segar and Pasar Pagi stall when the bot already owns their pieces apart; it should move a piece beside the others, or place the first piece of a named combo beside the partner it will need (`decisions/screen-bot-gold-baseline.md`, Not fixed).
   - `claimed · Claude (sweep) · 2026-12-01 · done when:` both screen-bot jobs pass on a Nightly, or the bar has a recorded reason to change.
 
 ## Done
