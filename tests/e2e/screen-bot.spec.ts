@@ -62,6 +62,11 @@ test('screen-only bot plays the first stars from visible text', async ({ page },
   mkdirSync(shots, { recursive: true });
   const decideRound = async (trigger: Row['trigger']): Promise<void> => {
     for (let n = 0; n < 4; n++) {
+      // A build can raise a popup mid-round (a tip card that says "Tap to continue"): a player taps it away first.
+      for (let i = 0; i < 6 && (await page.locator('#modal').isVisible()); i++) {
+        await dismissPopup(page);
+        await page.clock.runFor(700);
+      }
       const screen = await readScreen(page);
       const cards = await readCards(page);
       const action = decide(screen, cards);
