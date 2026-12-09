@@ -42,10 +42,21 @@ export async function readScreen(page: Page): Promise<Screen> {
   const goal = ((await page.locator('#goal .goal-text').textContent()) ?? '').trim();
   const now = page.locator('#goal-now');
   const wasOpen = (await now.getAttribute('aria-expanded')) === 'true';
-  if (!wasOpen && (await now.getAttribute('data-more')) === 'true') await now.click();
+  if (!wasOpen && (await now.getAttribute('data-more')) === 'true') await tapPill(page);
   const rows = (await page.locator('#goal .goal-star > *').allTextContents()).map((x) => x.replace(/\s+/g, ' ').trim()).filter(Boolean);
-  if (!wasOpen && (await now.getAttribute('aria-expanded')) === 'true') await now.click();
+  if (!wasOpen && (await now.getAttribute('aria-expanded')) === 'true') await tapPill(page);
   return { goal, rows };
+}
+
+/**
+ * Taps the goal pill. Game time runs between the harness's fast-forwards, so a tip card can land on top at any moment
+ * ("Tap to continue"): a player taps it away and taps the pill again.
+ */
+async function tapPill(page: Page): Promise<void> {
+  for (let i = 0; i < 4; i++) {
+    if (await page.locator('#goal-now').click({ timeout: 2000 }).then(() => true, () => false)) return;
+    await dismissPopup(page).catch(() => null);
+  }
 }
 
 /** Opens Build and reads every tab's cards. Leaves the sheet open. */
@@ -223,7 +234,7 @@ export async function act(page: Page, action: Action): Promise<boolean> {
   }
   if (action.kind === 'sk') {
     await closeSheet(page);
-    await page.locator('#goal-now').click();
+    await tapPill(page);
     await page.locator('#modal .btn-primary').first().click({ timeout: 3000 }).catch(() => undefined);
     return true;
   }
