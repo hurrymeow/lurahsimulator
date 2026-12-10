@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { decide, tintSpots, type Card } from './e2e/screen-bot';
 import { score } from './e2e/screen-bot-score';
-import { setLang } from '../src/i18n';
+import { setLang, t } from '../src/i18n';
 import { addBuilding, newGame } from '../src/sim/state';
 
 const card = (name: string, o: Partial<Card> = {}): Card => ({ name, locked: false, owned: 0, ...o });
@@ -32,6 +32,15 @@ describe('screen-only bot', () => {
       why: 'saving for: Kantor RT',
     });
     expect(decide(screen, [card('Kantor RT'), card('Pos Ronda', { owned: 1 })])).toMatchObject({ kind: 'build', name: 'Kantor RT' });
+  });
+
+  it('builds another combo piece, not a Rumah the how-to line names, when every piece is owned apart', () => {
+    for (const lang of ['en', 'id'] as const) {
+      setLang(lang);
+      const rows = [t('goal.how.residents'), t('goal.comboPieces', { pieces: 'Sawah, Kebun Sayur, Rumah Makan' })];
+      const cards = [card('Rumah', { owned: 12 }), card('Sawah', { owned: 1 }), card('Kebun Sayur', { owned: 1 }), card('Rumah Makan', { owned: 1 })];
+      expect(decide({ goal: 'combo Pasar Pagi', rows }, cards)).toMatchObject({ kind: 'build', name: 'Sawah' });
+    }
   });
 
   it('scores a checkpoint by whether a star line moved', () => {

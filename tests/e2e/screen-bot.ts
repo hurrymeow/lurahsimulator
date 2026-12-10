@@ -95,7 +95,11 @@ export function decide(screen: Screen, cards: Card[]): Action {
   // next step and combo pieces, then the ★ lines and their how-to line, in the order they print.
   const order = names();
   const seen: string[] = [];
-  for (const part of all) {
+  // The combo's own line ("Place side by side: ...") outranks the ★ lines' how-to text: when the goal is a combo and
+  // every piece is owned apart, a player builds another piece, and the gold tint puts it beside its partners.
+  const pieces = [t('goal.comboPieces', { pieces: '' }), t('goal.comboFirst', { first: '\u0000', pieces: '' }).split('\u0000')[0]].map((x) => x.trim());
+  const isPieces = (x: string): boolean => pieces.some((p) => p && x.includes(p));
+  for (const part of [screen.goal, ...screen.rows.filter(isPieces), ...screen.rows.filter((x) => !isPieces(x))]) {
     const found: { at: number; name: string }[] = [];
     let rest = part;
     for (const name of order) {
