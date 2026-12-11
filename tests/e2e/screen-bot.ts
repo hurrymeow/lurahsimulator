@@ -95,7 +95,11 @@ export function decide(screen: Screen, cards: Card[]): Action {
   // next step and combo pieces, then the ★ lines and their how-to line, in the order they print.
   const order = names();
   const seen: string[] = [];
-  for (const part of all) {
+  // The combo's own line ("Place side by side: ...") outranks the ★ lines' how-to text: when the goal is a combo and
+  // every piece is owned apart, a player builds another piece, and the gold tint puts it beside its partners.
+  const pieces = [t('goal.comboPieces', { pieces: '' }), t('goal.comboFirst', { first: '\u0000', pieces: '' }).split('\u0000')[0]].map((x) => x.trim());
+  const isPieces = (x: string): boolean => pieces.some((p) => p && x.includes(p));
+  for (const part of [screen.goal, ...screen.rows.filter(isPieces), ...screen.rows.filter((x) => !isPieces(x))]) {
     const found: { at: number; name: string }[] = [];
     let rest = part;
     for (const name of order) {
@@ -114,9 +118,13 @@ export function decide(screen: Screen, cards: Card[]): Action {
   }
   // Every named building is already owned. A line that still asks for more (residents, combos) means build another,
   // unless another named building is locked and unowned: the player is saving for it.
+  // A combo can want two of one building ("Place side by side: Wifi Tower, Wifi Tower"): owning fewer than the line
+  // names, and unable to afford another, is saving too.
+  const wanted = (name: string): number =>
+    Math.max(1, ...screen.rows.filter(isPieces).map((x) => x.split(name).length - 1));
   const saving = seen.filter((name) => {
     const c = byName.get(name);
-    return c?.locked && c.owned === 0;
+    return c?.locked && c.owned < wanted(name);
   });
   if (saving.length) return { kind: 'wait', why: `saving for: ${saving.join(', ')}` };
   for (const name of seen) {
