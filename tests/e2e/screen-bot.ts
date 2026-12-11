@@ -154,9 +154,8 @@ export async function goldCells(page: Page): Promise<number[]> {
       for (let x = 0; x < cv.width; x++) {
         const i = (y * cv.width + x) * 4;
         const r = px[i], g = px[i + 1], b = px[i + 2];
-        // Gold by hue, not brightness: over the light road-fed tint it reads about (211, 205, 105), and rain or dusk,
-        // drawn over the map, darkens it. Red and green stay close, and blue well under both. Grass is greener than red.
-        if (r > 80 && g >= 0.75 * r && g <= 1.15 * r && b < 0.6 * Math.min(r, g)) hits[Math.floor(y / k / cell) * cols + Math.floor(x / k / cell)]++;
+        // Gold over the light road-fed tint reads about (211, 205, 105), so blue may reach 0.6 of red and green.
+        if (r > 150 && g > 120 && b < 0.6 * Math.min(r, g)) hits[Math.floor(y / k / cell) * cols + Math.floor(x / k / cell)]++;
       }
     const need = (cell * k) ** 2 * 0.3;
     return hits.map((h): number => (h >= need ? 1 : 0)).concat([cols]);
