@@ -118,9 +118,13 @@ export function decide(screen: Screen, cards: Card[]): Action {
   }
   // Every named building is already owned. A line that still asks for more (residents, combos) means build another,
   // unless another named building is locked and unowned: the player is saving for it.
+  // A combo can want two of one building ("Place side by side: Wifi Tower, Wifi Tower"): owning fewer than the line
+  // names, and unable to afford another, is saving too.
+  const wanted = (name: string): number =>
+    Math.max(1, ...screen.rows.filter(isPieces).map((x) => x.split(name).length - 1));
   const saving = seen.filter((name) => {
     const c = byName.get(name);
-    return c?.locked && c.owned === 0;
+    return c?.locked && c.owned < wanted(name);
   });
   if (saving.length) return { kind: 'wait', why: `saving for: ${saving.join(', ')}` };
   for (const name of seen) {

@@ -43,6 +43,14 @@ describe('screen-only bot', () => {
     }
   });
 
+  it('saves for the second of a pair the combo line names twice, instead of building a Rumah', () => {
+    setLang('en');
+    const rows = [t('goal.how.residents'), t('goal.comboPieces', { pieces: 'Wifi Tower, Wifi Tower' })];
+    const cards = [card('Rumah', { owned: 15 }), card('Wifi Tower', { owned: 1, locked: true })];
+    expect(decide({ goal: 'Goal: combo Perang Kuota', rows }, cards)).toMatchObject({ kind: 'wait', why: 'saving for: Wifi Tower' });
+    expect(decide({ goal: 'Goal: combo Perang Kuota', rows }, [card('Rumah', { owned: 15 }), card('Wifi Tower', { owned: 1 })])).toMatchObject({ kind: 'build', name: 'Wifi Tower' });
+  });
+
   it('scores a checkpoint by whether a star line moved', () => {
     const a = newGame(1);
     const b = structuredClone(a);
