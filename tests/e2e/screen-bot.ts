@@ -29,6 +29,7 @@ export interface Screen {
 
 export type Action =
   | { kind: 'build'; name: string; why: string }
+  | { kind: 'upgrade'; name: string; why: string }
   | { kind: 'sk'; why: string }
   | { kind: 'wait'; why: string }
   | { kind: 'cant-tell'; why: string };
@@ -118,6 +119,13 @@ export function decide(screen: Screen, cards: Card[]): Action {
   }
   // Every named building is already owned. A line that still asks for more (residents, combos) means build another,
   // unless another named building is locked and unowned: the player is saving for it.
+  // A piece the combo line wants at a level ("Warung Sembako (level 2+)") that the player owns: tap it and upgrade.
+  const atLevel = new RegExp(t('combo.atLevel', { name: '\u0001', n: '\u0002' }).replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace('\u0001', '(.+?)').replace('\u0002', '\\d+'));
+  for (const row of screen.rows.filter(isPieces))
+    for (const part of row.split(/,\s*|:\s*/)) {
+      const name = atLevel.exec(part.trim())?.[1];
+      if (name && (byName.get(name)?.owned ?? 0) > 0) return { kind: 'upgrade', name, why: `the combo wants ${name} at a higher level` };
+    }
   // A combo can want two of one building ("Place side by side: Wifi Tower, Wifi Tower"): owning fewer than the line
   // names, and unable to afford another, is saving too.
   const wanted = (name: string): number =>
@@ -186,7 +194,11 @@ export function tintSpots(before: number[], after: number[], box: { x: number; y
  * Taps the map until the placement bar's Place button turns on, then taps it. The gold combo tint comes first, so a
  * named combo's piece goes beside its partner as a player would put it; then rings round the map's middle.
  */
-async function placeOnMap(page: Page, before: { strict: number[]; loose: number[] }): Promise<boolean> {
+/** Where the player put each building, by name: the tap that placed it, in page coordinates. A player remembers this. */
+const placedAt = new Map<string, [number, number][]>();
+export const forgetPlaces = (): void => placedAt.clear();
+
+async function placeOnMap(page: Page, before: { strict: number[]; loose: number[] }, name: string): Promise<boolean> {
   const box = (await page.locator('#map').boundingBox())!;
   const cx = box.x + box.width / 2;
   const cy = box.y + box.height / 2;
@@ -225,6 +237,7 @@ async function placeOnMap(page: Page, before: { strict: number[]; loose: number[
     }
     if (await ok.isEnabled()) {
       await ok.click();
+      placedAt.set(name, [...(placedAt.get(name) ?? []), [cx + dx, cy + dy]]);
       return true;
     }
   }
@@ -243,11 +256,12 @@ export async function act(page: Page, action: Action): Promise<boolean> {
         // The map's pixels with nothing in hand: the sheet covers the screen, not the canvas.
         const before = { strict: await goldCells(page), loose: await goldCells(page, true) };
         await card.first().click();
-        return placeOnMap(page, before);
+        return placeOnMap(page, before, action.name);
       }
     }
     return false;
   }
+  if (action.kind === 'upgrade') return upgradeOnMap(page, action.name);
   if (action.kind === 'sk') {
     await closeSheet(page);
     await tapPill(page);
@@ -255,6 +269,33 @@ export async function act(page: Page, action: Action): Promise<boolean> {
     return true;
   }
   return true;
+}
+
+/**
+ * Taps where the player put a building and presses its upgrade button. False when no remembered spot opens that
+ * building, or the button is off (the money is short): the sheet says why, and the player waits.
+ */
+async function upgradeOnMap(page: Page, name: string): Promise<boolean> {
+  await closeSheet(page);
+  for (const [x, y] of [...(placedAt.get(name) ?? [])].reverse()) {
+    const hit = await page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.id === 'map', [x, y]);
+    if (!hit) continue;
+    await page.mouse.click(x, y);
+    const title = page.locator('#sheet .insp-title');
+    if (!(await title.isVisible().catch(() => false)) || !((await title.textContent()) ?? '').includes(name)) {
+      await closeSheet(page);
+      continue;
+    }
+    const up = page.locator('#sheet .action .btn', { hasText: t('insp.upgradeTo', { n: 9, cost: '' }).split('9')[0].trim() });
+    if (!(await up.count()) || !(await up.first().isEnabled())) {
+      await closeSheet(page);
+      return false;
+    }
+    await up.first().click();
+    await closeSheet(page);
+    return true;
+  }
+  return false;
 }
 
 /** Closes the open sheet with its ✕, as a player would. */

@@ -51,6 +51,18 @@ describe('screen-only bot', () => {
     expect(decide({ goal: 'Goal: combo Perang Kuota', rows }, [card('Rumah', { owned: 15 }), card('Wifi Tower', { owned: 1 })])).toMatchObject({ kind: 'build', name: 'Wifi Tower' });
   });
 
+  it('upgrades a combo piece the line wants at a level, once it owns one', () => {
+    for (const lang of ['en', 'id'] as const) {
+      setLang(lang);
+      const rows = [t('goal.how.residents'), t('goal.comboPieces', { pieces: `Kebun Sayur, ${t('combo.atLevel', { name: 'Warung Sembako', n: 2 })}` })];
+      const owned = [card('Rumah', { owned: 12 }), card('Kebun Sayur', { owned: 1 }), card('Warung Sembako', { owned: 1 })];
+      expect(decide({ goal: 'combo Sayur Segar', rows }, owned)).toMatchObject({ kind: 'upgrade', name: 'Warung Sembako' });
+      // Not owned yet: build it first.
+      const none = [card('Rumah', { owned: 12 }), card('Kebun Sayur', { owned: 1 }), card('Warung Sembako')];
+      expect(decide({ goal: 'combo Sayur Segar', rows }, none)).toMatchObject({ kind: 'build', name: 'Warung Sembako' });
+    }
+  });
+
   it('scores a checkpoint by whether a star line moved', () => {
     const a = newGame(1);
     const b = structuredClone(a);
