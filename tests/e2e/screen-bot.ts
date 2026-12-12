@@ -29,6 +29,7 @@ export interface Screen {
 
 export type Action =
   | { kind: 'build'; name: string; why: string }
+  | { kind: 'upgrade'; name: string; why: string }
   | { kind: 'sk'; why: string }
   | { kind: 'wait'; why: string }
   | { kind: 'cant-tell'; why: string };
@@ -118,6 +119,13 @@ export function decide(screen: Screen, cards: Card[]): Action {
   }
   // Every named building is already owned. A line that still asks for more (residents, combos) means build another,
   // unless another named building is locked and unowned: the player is saving for it.
+  // A piece the combo line wants at a level ("Warung Sembako (level 2+)") that the player owns: tap it and upgrade.
+  const atLevel = new RegExp(t('combo.atLevel', { name: '\u0001', n: '\u0002' }).replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace('\u0001', '(.+?)').replace('\u0002', '\\d+'));
+  for (const row of screen.rows.filter(isPieces))
+    for (const part of row.split(/,\s*|:\s*/)) {
+      const name = atLevel.exec(part.trim())?.[1];
+      if (name && (byName.get(name)?.owned ?? 0) > 0) return { kind: 'upgrade', name, why: `the combo wants ${name} at a higher level` };
+    }
   // A combo can want two of one building ("Place side by side: Wifi Tower, Wifi Tower"): owning fewer than the line
   // names, and unable to afford another, is saving too.
   const wanted = (name: string): number =>
@@ -140,8 +148,8 @@ export function decide(screen: Screen, cards: Card[]): Action {
  * spots that would join a combo in rgba(250, 204, 21)). Pixels only, read off the canvas like a screenshot.
  */
 const GOLD_CELL = 6;
-export async function goldCells(page: Page): Promise<number[]> {
-  return page.evaluate((cell) => {
+export async function goldCells(page: Page, loose = false): Promise<number[]> {
+  return page.evaluate(([cell, loose]) => {
     const cv = document.getElementById('map') as HTMLCanvasElement | null;
     const ctx = cv?.getContext('2d');
     if (!cv || !ctx) return [];
@@ -154,12 +162,17 @@ export async function goldCells(page: Page): Promise<number[]> {
       for (let x = 0; x < cv.width; x++) {
         const i = (y * cv.width + x) * 4;
         const r = px[i], g = px[i + 1], b = px[i + 2];
-        // Gold over the light road-fed tint reads about (211, 205, 105), so blue may reach 0.6 of red and green.
-        if (r > 150 && g > 120 && b < 0.6 * Math.min(r, g)) hits[Math.floor(y / k / cell) * cols + Math.floor(x / k / cell)]++;
+        // Gold over the light road-fed tint reads about (211, 205, 105), so blue may reach 0.6 of red and green. Rain at
+        // night darkens it to about (151, 148, 95): the loose test, tried when the strict one finds nothing, takes
+        // darker gold with red and green close (decisions/screen-bot-night-gold.md has the measured shares).
+        const gold = loose
+          ? r > 110 && g > 100 && b < 0.7 * Math.min(r, g) && g >= 0.82 * r && g <= 1.1 * r
+          : r > 150 && g > 120 && b < 0.6 * Math.min(r, g);
+        if (gold) hits[Math.floor(y / k / cell) * cols + Math.floor(x / k / cell)]++;
       }
     const need = (cell * k) ** 2 * 0.3;
     return hits.map((h): number => (h >= need ? 1 : 0)).concat([cols]);
-  }, GOLD_CELL);
+  }, [GOLD_CELL, loose ? 1 : 0] as const);
 }
 
 /**
@@ -181,7 +194,11 @@ export function tintSpots(before: number[], after: number[], box: { x: number; y
  * Taps the map until the placement bar's Place button turns on, then taps it. The gold combo tint comes first, so a
  * named combo's piece goes beside its partner as a player would put it; then rings round the map's middle.
  */
-async function placeOnMap(page: Page, before: number[]): Promise<boolean> {
+/** Where the player put each building, by name: the tap that placed it, in page coordinates. A player remembers this. */
+const placedAt = new Map<string, [number, number][]>();
+export const forgetPlaces = (): void => placedAt.clear();
+
+async function placeOnMap(page: Page, before: { strict: number[]; loose: number[] }, name: string): Promise<boolean> {
   const box = (await page.locator('#map').boundingBox())!;
   const cx = box.x + box.width / 2;
   const cy = box.y + box.height / 2;
@@ -205,7 +222,10 @@ async function placeOnMap(page: Page, before: number[]): Promise<boolean> {
     if (!looked) {
       looked = true;
       // The building in hand now stands at the tapped tile, and its sprite can be yellow: gold there is not the tint.
-      tint = tintSpots(before, await goldCells(page), box)
+      // The strict test first; under rain at night it finds no gold, and the loose one is tried.
+      let found = tintSpots(before.strict, await goldCells(page), box);
+      if (!found.length) found = tintSpots(before.loose, await goldCells(page, true), box);
+      tint = found
         .map(([x, y]) => [x - cx, y - cy] as [number, number])
         .filter(([x, y]) => Math.hypot(x - dx, y - dy) > 40)
         .slice(0, 24);
@@ -217,6 +237,7 @@ async function placeOnMap(page: Page, before: number[]): Promise<boolean> {
     }
     if (await ok.isEnabled()) {
       await ok.click();
+      placedAt.set(name, [...(placedAt.get(name) ?? []), [cx + dx, cy + dy]]);
       return true;
     }
   }
@@ -233,13 +254,14 @@ export async function act(page: Page, action: Action): Promise<boolean> {
       const card = page.locator('#sheet .build-row', { has: page.locator('.card-title strong', { hasText: action.name }) }).locator('.card-btn');
       if (await card.count()) {
         // The map's pixels with nothing in hand: the sheet covers the screen, not the canvas.
-        const before = await goldCells(page);
+        const before = { strict: await goldCells(page), loose: await goldCells(page, true) };
         await card.first().click();
-        return placeOnMap(page, before);
+        return placeOnMap(page, before, action.name);
       }
     }
     return false;
   }
+  if (action.kind === 'upgrade') return upgradeOnMap(page, action.name);
   if (action.kind === 'sk') {
     await closeSheet(page);
     await tapPill(page);
@@ -247,6 +269,33 @@ export async function act(page: Page, action: Action): Promise<boolean> {
     return true;
   }
   return true;
+}
+
+/**
+ * Taps where the player put a building and presses its upgrade button. False when no remembered spot opens that
+ * building, or the button is off (the money is short): the sheet says why, and the player waits.
+ */
+async function upgradeOnMap(page: Page, name: string): Promise<boolean> {
+  await closeSheet(page);
+  for (const [x, y] of [...(placedAt.get(name) ?? [])].reverse()) {
+    const hit = await page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.id === 'map', [x, y]);
+    if (!hit) continue;
+    await page.mouse.click(x, y);
+    const title = page.locator('#sheet .insp-title');
+    if (!(await title.isVisible().catch(() => false)) || !((await title.textContent()) ?? '').includes(name)) {
+      await closeSheet(page);
+      continue;
+    }
+    const up = page.locator('#sheet .action .btn', { hasText: t('insp.upgradeTo', { n: 9, cost: '' }).split('9')[0].trim() });
+    if (!(await up.count()) || !(await up.first().isEnabled())) {
+      await closeSheet(page);
+      return false;
+    }
+    await up.first().click();
+    await closeSheet(page);
+    return true;
+  }
+  return false;
 }
 
 /** Closes the open sheet with its ✕, as a player would. */

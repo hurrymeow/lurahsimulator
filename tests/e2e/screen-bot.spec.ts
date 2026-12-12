@@ -1,7 +1,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { type Page } from '@playwright/test';
 import { expect, test } from './fixtures';
-import { act, closeSheet, decide, dismissPopup, readCards, readScreen } from './screen-bot';
+import { act, closeSheet, decide, dismissPopup, forgetPlaces, readCards, readScreen } from './screen-bot';
 import { gameSeconds, score, type Verdict } from './screen-bot-score';
 import { bName, setLang } from '../../src/i18n';
 import { allDefs } from '../../src/sim/content';
@@ -50,6 +50,7 @@ test('screen-only bot plays the first stars from visible text', async ({ page },
   test.setTimeout(20 * 60_000);
   test.skip(!process.env.SCREEN_BOT, 'Nightly only');
   setLang(lang());
+  forgetPlaces();
   await page.clock.install({ time: new Date('2030-01-01T00:00:00Z') });
   await page.goto(`/?debug&lang=${lang()}`);
   await page.locator('#home-start').waitFor();
@@ -74,7 +75,7 @@ test('screen-only bot plays the first stars from visible text', async ({ page },
       const tapped = await act(page, action);
       await closeSheet(page);
       if (process.env.SCREEN_BOT_LOG) console.log(trigger, gameSeconds(before), action.kind, 'name' in action ? action.name : '', tapped);
-      const row: Row = { trigger, t: gameSeconds(before), goal: screen.goal, rows: screen.rows.join(' / '), action: action.kind === 'build' ? `build ${action.name}` : action.kind, detail: action.why, before, tapped };
+      const row: Row = { trigger, t: gameSeconds(before), goal: screen.goal, rows: screen.rows.join(' / '), action: action.kind === 'build' || action.kind === 'upgrade' ? `${action.kind} ${action.name}` : action.kind, detail: action.why, before, tapped };
       rows.push(row);
       // The screen is kept for every miss, taken before the verdict is known: the sheet is closed, the map and pill are shown.
       row.shot = `${shots}/t${String(row.t).padStart(4, '0')}-${rows.length}.png`;
@@ -120,7 +121,7 @@ test('screen-only bot plays the first stars from visible text', async ({ page },
   // Scorer: each row against the next snapshot, about 60s of game time on (the last row against the final state).
   const scored = rows.map((r, i) => {
     const next = rows.slice(i + 1).find((x) => x.t >= r.t + 45)?.before ?? final;
-    const kind = r.action.startsWith('build') ? 'build' : (r.action as 'sk' | 'wait' | 'cant-tell');
+    const kind = r.action.startsWith('build') || r.action.startsWith('upgrade') ? 'build' : (r.action as 'sk' | 'wait' | 'cant-tell');
     const sc = r.tapped
       ? score(kind, r.before, next, kind === 'wait' && unaffordable(r))
       : { verdict: 'wrong' as Verdict, reason: 'the tap path failed: no spot or card found' };
