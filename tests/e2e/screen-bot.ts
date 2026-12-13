@@ -44,7 +44,17 @@ export async function readScreen(page: Page): Promise<Screen> {
   const now = page.locator('#goal-now');
   const wasOpen = (await now.getAttribute('aria-expanded')) === 'true';
   if (!wasOpen && (await now.getAttribute('data-more')) === 'true') await tapPill(page);
-  const rows = (await page.locator('#goal .goal-star > *').allTextContents()).map((x) => x.replace(/\s+/g, ' ').trim()).filter(Boolean);
+  const clean = (xs: string[]): string[] => xs.map((x) => x.replace(/\s+/g, ' ').trim()).filter(Boolean);
+  const rows = clean(await page.locator('#goal .goal-star > *').allTextContents());
+  // Only the chosen ★ line shows its "How:" hint. A player taps the other lines to read theirs (the Popularitas line
+  // names Pos Ronda and Praktik Bidan), then taps the first line again to leave the pill as it was.
+  const lines = page.locator('#goal .goal-star button.goal-row');
+  const n = await lines.count();
+  for (let i = 1; i < n; i++) {
+    if (!(await lines.nth(i).click({ timeout: 2000 }).then(() => true, () => false))) break;
+    for (const how of clean(await page.locator('#goal .goal-star .goal-how').allTextContents())) if (!rows.includes(how)) rows.push(how);
+  }
+  if (n > 1) await lines.first().click({ timeout: 2000 }).catch(() => undefined);
   if (!wasOpen && (await now.getAttribute('aria-expanded')) === 'true') await tapPill(page);
   return { goal, rows };
 }
@@ -277,17 +287,29 @@ export async function act(page: Page, action: Action): Promise<boolean> {
  */
 async function upgradeOnMap(page: Page, name: string): Promise<boolean> {
   await closeSheet(page);
+  const log = (why: string): void => {
+    if (process.env.SCREEN_BOT_LOG) console.log('upgrade', name, why);
+  };
+  if (!placedAt.get(name)?.length) log('no remembered spot');
   for (const [x, y] of [...(placedAt.get(name) ?? [])].reverse()) {
     const hit = await page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.id === 'map', [x, y]);
-    if (!hit) continue;
+    if (!hit) {
+      log(`spot ${Math.round(x)},${Math.round(y)} is covered`);
+      continue;
+    }
     await page.mouse.click(x, y);
     const title = page.locator('#sheet .insp-title');
-    if (!(await title.isVisible().catch(() => false)) || !((await title.textContent()) ?? '').includes(name)) {
+    // A shop gets its own name ("Warung Pak Eko"), so the sheet is the one unless its title names another building.
+    const titled = ((await title.textContent().catch(() => null)) ?? '').trim();
+    const other = names().some((x) => x !== name && !name.includes(x) && titled.includes(x));
+    if (!(await title.isVisible().catch(() => false)) || (!titled.includes(name) && other)) {
+      log(`spot opened ${(await title.textContent().catch(() => null)) ?? 'nothing'}`);
       await closeSheet(page);
       continue;
     }
     const up = page.locator('#sheet .action .btn', { hasText: t('insp.upgradeTo', { n: 9, cost: '' }).split('9')[0].trim() });
     if (!(await up.count()) || !(await up.first().isEnabled())) {
+      log(`button ${(await up.count()) ? 'off' : 'missing'}: ${((await page.locator('#sheet .reason').allTextContents()).join(' | ') || (await page.locator('#sheet').innerText()).slice(0, 200)).replace(/\s+/g, ' ')}`);
       await closeSheet(page);
       return false;
     }
