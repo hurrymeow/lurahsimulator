@@ -299,7 +299,10 @@ async function upgradeOnMap(page: Page, name: string): Promise<boolean> {
     }
     await page.mouse.click(x, y);
     const title = page.locator('#sheet .insp-title');
-    if (!(await title.isVisible().catch(() => false)) || !((await title.textContent()) ?? '').includes(name)) {
+    // A shop gets its own name ("Warung Pak Eko"), so the sheet is the one unless its title names another building.
+    const titled = ((await title.textContent().catch(() => null)) ?? '').trim();
+    const other = names().some((x) => x !== name && !name.includes(x) && titled.includes(x));
+    if (!(await title.isVisible().catch(() => false)) || (!titled.includes(name) && other)) {
       log(`spot opened ${(await title.textContent().catch(() => null)) ?? 'nothing'}`);
       await closeSheet(page);
       continue;
