@@ -287,17 +287,26 @@ export async function act(page: Page, action: Action): Promise<boolean> {
  */
 async function upgradeOnMap(page: Page, name: string): Promise<boolean> {
   await closeSheet(page);
+  const log = (why: string): void => {
+    if (process.env.SCREEN_BOT_LOG) console.log('upgrade', name, why);
+  };
+  if (!placedAt.get(name)?.length) log('no remembered spot');
   for (const [x, y] of [...(placedAt.get(name) ?? [])].reverse()) {
     const hit = await page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.id === 'map', [x, y]);
-    if (!hit) continue;
+    if (!hit) {
+      log(`spot ${Math.round(x)},${Math.round(y)} is covered`);
+      continue;
+    }
     await page.mouse.click(x, y);
     const title = page.locator('#sheet .insp-title');
     if (!(await title.isVisible().catch(() => false)) || !((await title.textContent()) ?? '').includes(name)) {
+      log(`spot opened ${(await title.textContent().catch(() => null)) ?? 'nothing'}`);
       await closeSheet(page);
       continue;
     }
     const up = page.locator('#sheet .action .btn', { hasText: t('insp.upgradeTo', { n: 9, cost: '' }).split('9')[0].trim() });
     if (!(await up.count()) || !(await up.first().isEnabled())) {
+      log(`button ${(await up.count()) ? 'off' : 'missing'}: ${((await page.locator('#sheet .reason').allTextContents()).join(' | ') || (await page.locator('#sheet').innerText()).slice(0, 200)).replace(/\s+/g, ' ')}`);
       await closeSheet(page);
       return false;
     }
