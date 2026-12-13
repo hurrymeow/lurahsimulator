@@ -44,7 +44,17 @@ export async function readScreen(page: Page): Promise<Screen> {
   const now = page.locator('#goal-now');
   const wasOpen = (await now.getAttribute('aria-expanded')) === 'true';
   if (!wasOpen && (await now.getAttribute('data-more')) === 'true') await tapPill(page);
-  const rows = (await page.locator('#goal .goal-star > *').allTextContents()).map((x) => x.replace(/\s+/g, ' ').trim()).filter(Boolean);
+  const clean = (xs: string[]): string[] => xs.map((x) => x.replace(/\s+/g, ' ').trim()).filter(Boolean);
+  const rows = clean(await page.locator('#goal .goal-star > *').allTextContents());
+  // Only the chosen ★ line shows its "How:" hint. A player taps the other lines to read theirs (the Popularitas line
+  // names Pos Ronda and Praktik Bidan), then taps the first line again to leave the pill as it was.
+  const lines = page.locator('#goal .goal-star button.goal-row');
+  const n = await lines.count();
+  for (let i = 1; i < n; i++) {
+    if (!(await lines.nth(i).click({ timeout: 2000 }).then(() => true, () => false))) break;
+    for (const how of clean(await page.locator('#goal .goal-star .goal-how').allTextContents())) if (!rows.includes(how)) rows.push(how);
+  }
+  if (n > 1) await lines.first().click({ timeout: 2000 }).catch(() => undefined);
   if (!wasOpen && (await now.getAttribute('aria-expanded')) === 'true') await tapPill(page);
   return { goal, rows };
 }
