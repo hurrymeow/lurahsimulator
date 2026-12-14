@@ -61,6 +61,16 @@ test('screen-only bot plays the first stars from visible text', async ({ page },
   const rows: Row[] = [];
   const shots = `${OUT}/${testInfo.project.name}`;
   mkdirSync(shots, { recursive: true });
+  // Where the wall time goes, by phase, printed at the end under SCREEN_BOT_LOG.
+  const spent: Record<string, number> = {};
+  const timed = async <T>(phase: string, run: () => Promise<T>): Promise<T> => {
+    const t0 = Date.now();
+    try {
+      return await run();
+    } finally {
+      spent[phase] = (spent[phase] ?? 0) + Date.now() - t0;
+    }
+  };
   const decideRound = async (trigger: Row['trigger']): Promise<void> => {
     for (let n = 0; n < 4; n++) {
       // A build can raise a popup mid-round (a tip card that says "Tap to continue"): a player taps it away first.
@@ -68,18 +78,18 @@ test('screen-only bot plays the first stars from visible text', async ({ page },
         await dismissPopup(page);
         await page.clock.runFor(700);
       }
-      const screen = await readScreen(page);
-      const cards = await readCards(page);
+      const screen = await timed('read goal', () => readScreen(page));
+      const cards = await timed('read cards', () => readCards(page));
       const action = decide(screen, cards);
-      const before = await snapshot(page);
-      const tapped = await act(page, action);
+      const before = await timed('snapshot', () => snapshot(page));
+      const tapped = await timed(`act ${action.kind}`, () => act(page, action));
       await closeSheet(page);
       if (process.env.SCREEN_BOT_LOG) console.log(trigger, gameSeconds(before), action.kind, 'name' in action ? action.name : '', tapped);
       const row: Row = { trigger, t: gameSeconds(before), goal: screen.goal, rows: screen.rows.join(' / '), action: action.kind === 'build' || action.kind === 'upgrade' ? `${action.kind} ${action.name}` : action.kind, detail: action.why, before, tapped };
       rows.push(row);
       // The screen is kept for every miss, taken before the verdict is known: the sheet is closed, the map and pill are shown.
       row.shot = `${shots}/t${String(row.t).padStart(4, '0')}-${rows.length}.png`;
-      await page.screenshot({ path: row.shot });
+      await timed('screenshot', () => page.screenshot({ path: row.shot! }));
       if (action.kind !== 'build' || !tapped) return;
     }
   };
@@ -105,8 +115,13 @@ test('screen-only bot plays the first stars from visible text', async ({ page },
       lastRounds = Math.floor(gameSeconds(now) / 60);
       await decideRound('minute');
     }
-    await page.clock.runFor(CHECKPOINT_MS / 6);
+    // The game steps at most 250 ms a frame (src/app.ts), so jumping the clock 250 ms at a time moves the game as far as
+    // stepping it frame by frame, and draws 4 frames a clock second instead of 60. Rendering was 93% of the wall time.
+    await timed('game time', async () => {
+      for (let ms = 0; ms < CHECKPOINT_MS / 6; ms += 250) await page.clock.fastForward(250);
+    });
   }
+  if (process.env.SCREEN_BOT_LOG) console.log('wall ms by phase', JSON.stringify(spent));
   const final = await snapshot(page);
   if (final.stage.stars.rt === 3 && stars3At === null) stars3At = gameSeconds(final);
 
