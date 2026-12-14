@@ -64,15 +64,21 @@ export async function readScreen(page: Page): Promise<Screen> {
  * ("Tap to continue"): a player taps it away and taps the pill again.
  */
 async function tapPill(page: Page): Promise<void> {
+  await tapPast(page, '#goal-now');
+}
+
+/** Taps a control; a card that lands on top first is tapped away, then the control again. */
+async function tapPast(page: Page, selector: string): Promise<void> {
   for (let i = 0; i < 4; i++) {
-    if (await page.locator('#goal-now').click({ timeout: 2000 }).then(() => true, () => false)) return;
+    if (await page.locator(selector).click({ timeout: 2000 }).then(() => true, () => false)) return;
     await dismissPopup(page).catch(() => null);
   }
+  await page.locator(selector).click();
 }
 
 /** Opens Build and reads every tab's cards. Leaves the sheet open. */
 export async function readCards(page: Page): Promise<Card[]> {
-  await page.locator('#dock-build').click();
+  await tapPast(page, '#dock-build');
   await page.locator('#sheet .build-row').first().waitFor();
   // One pass over the sheet's DOM, tab by tab: the same text a player reads by scrolling each tab.
   return page.evaluate(() => {
