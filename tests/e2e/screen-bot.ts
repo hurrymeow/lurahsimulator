@@ -96,7 +96,7 @@ export async function readCards(page: Page): Promise<Card[]> {
 }
 
 /** Text only: what to do next, given what is on screen. Pure, so it is unit-tested. */
-export function decide(screen: Screen, cards: Card[]): Action {
+export function decide(screen: Screen, cards: Card[], upgraded: ReadonlyMap<string, number> = upgradedTo): Action {
   const all = [screen.goal, ...screen.rows];
   if (all.some((x) => x.includes(t('goal.short.sk')))) return { kind: 'sk', why: 'the goal line says accept your SK' };
   if (!screen.goal && !screen.rows.length) return { kind: 'cant-tell', why: 'no goal on screen' };
@@ -130,10 +130,13 @@ export function decide(screen: Screen, cards: Card[]): Action {
   // Every named building is already owned. A line that still asks for more (residents, combos) means build another,
   // unless another named building is locked and unowned: the player is saving for it.
   // A piece the combo line wants at a level ("Warung Sembako (level 2+)") that the player owns: tap it and upgrade.
-  const atLevel = new RegExp(t('combo.atLevel', { name: '\u0001', n: '\u0002' }).replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace('\u0001', '(.+?)').replace('\u0002', '\\d+'));
+  const atLevel = new RegExp(t('combo.atLevel', { name: '\u0001', n: '\u0002' }).replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace('\u0001', '(.+?)').replace('\u0002', '(\\d+)'));
   for (const row of screen.rows.filter(isPieces))
     for (const part of row.split(/,\s*|:\s*/)) {
-      const name = atLevel.exec(part.trim())?.[1];
+      const m = atLevel.exec(part.trim());
+      const name = m?.[1];
+      // Already upgraded that far: the pieces stand apart, so another piece goes beside it on the gold tint (below).
+      if (name && (upgraded.get(name) ?? 1) >= Number(m![2])) continue;
       if (name && (byName.get(name)?.owned ?? 0) > 0) return { kind: 'upgrade', name, why: `the combo wants ${name} at a higher level` };
     }
   // A combo can want two of one building ("Place side by side: Wifi Tower, Wifi Tower"): owning fewer than the line
@@ -206,7 +209,12 @@ export function tintSpots(before: number[], after: number[], box: { x: number; y
  */
 /** Where the player put each building, by name: the tap that placed it, in page coordinates. A player remembers this. */
 const placedAt = new Map<string, [number, number][]>();
-export const forgetPlaces = (): void => placedAt.clear();
+/** The level the player last upgraded a building to, by name. */
+const upgradedTo = new Map<string, number>();
+export const forgetPlaces = (): void => {
+  placedAt.clear();
+  upgradedTo.clear();
+};
 
 async function placeOnMap(page: Page, before: { strict: number[]; loose: number[] }, name: string): Promise<boolean> {
   const box = (await page.locator('#map').boundingBox())!;
@@ -313,7 +321,9 @@ async function upgradeOnMap(page: Page, name: string): Promise<boolean> {
       await closeSheet(page);
       return false;
     }
+    const to = Number(/(\d+)/.exec((await up.first().textContent()) ?? '')?.[1] ?? 0);
     await up.first().click();
+    if (to) upgradedTo.set(name, Math.max(upgradedTo.get(name) ?? 1, to));
     await closeSheet(page);
     return true;
   }

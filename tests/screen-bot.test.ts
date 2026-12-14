@@ -63,6 +63,14 @@ describe('screen-only bot', () => {
     }
   });
 
+  it('builds another piece beside an already upgraded one instead of upgrading again', () => {
+    setLang('en');
+    const rows = [t('goal.how.residents'), t('goal.comboPieces', { pieces: `Kebun Sayur, ${t('combo.atLevel', { name: 'Warung Sembako', n: 2 })}` })];
+    const owned = [card('Rumah', { owned: 12 }), card('Kebun Sayur', { owned: 1 }), card('Warung Sembako', { owned: 1 })];
+    expect(decide({ goal: 'combo Sayur Segar', rows }, owned, new Map([['Warung Sembako', 2]]))).toMatchObject({ kind: 'build', name: 'Kebun Sayur' });
+    expect(decide({ goal: 'combo Sayur Segar', rows }, owned, new Map())).toMatchObject({ kind: 'upgrade', name: 'Warung Sembako' });
+  });
+
   it('scores a checkpoint by whether a star line moved', () => {
     const a = newGame(1);
     const b = structuredClone(a);
