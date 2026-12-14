@@ -115,7 +115,11 @@ test('screen-only bot plays the first stars from visible text', async ({ page },
       lastRounds = Math.floor(gameSeconds(now) / 60);
       await decideRound('minute');
     }
-    await timed('game time', () => page.clock.runFor(CHECKPOINT_MS / 6));
+    // The game steps at most 250 ms a frame (src/app.ts), so jumping the clock 250 ms at a time moves the game as far as
+    // stepping it frame by frame, and draws 4 frames a clock second instead of 60. Rendering was 93% of the wall time.
+    await timed('game time', async () => {
+      for (let ms = 0; ms < CHECKPOINT_MS / 6; ms += 250) await page.clock.fastForward(250);
+    });
   }
   if (process.env.SCREEN_BOT_LOG) console.log('wall ms by phase', JSON.stringify(spent));
   const final = await snapshot(page);
