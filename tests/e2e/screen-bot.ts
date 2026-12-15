@@ -28,7 +28,7 @@ export interface Screen {
 }
 
 export type Action =
-  | { kind: 'build'; name: string; why: string }
+  | { kind: 'build'; name: string; why: string; near?: string; again?: string }
   | { kind: 'upgrade'; name: string; why: string }
   | { kind: 'sk'; why: string }
   | { kind: 'wait'; why: string }
@@ -102,7 +102,7 @@ export async function readCards(page: Page): Promise<Card[]> {
 }
 
 /** Text only: what to do next, given what is on screen. Pure, so it is unit-tested. */
-export function decide(screen: Screen, cards: Card[], upgraded: ReadonlyMap<string, number> = upgradedTo): Action {
+export function decide(screen: Screen, cards: Card[], upgraded: ReadonlyMap<string, number> = upgradedTo, again: ReadonlySet<string> = builtAgain): Action {
   const all = [screen.goal, ...screen.rows];
   if (all.some((x) => x.includes(t('goal.short.sk')))) return { kind: 'sk', why: 'the goal line says accept your SK' };
   if (!screen.goal && !screen.rows.length) return { kind: 'cant-tell', why: 'no goal on screen' };
@@ -154,9 +154,21 @@ export function decide(screen: Screen, cards: Card[], upgraded: ReadonlyMap<stri
     return c?.locked && c.owned < wanted(name);
   });
   if (saving.length) return { kind: 'wait', why: `saving for: ${saving.join(', ')}` };
+  // A combo whose pieces are all owned but apart: build each piece once more, beside the one the line wants upgraded (or
+  // its first piece), where the player remembers putting it. Once each is built again, the player turns to the other
+  // lines: 37 more Pohon Rindang never formed Kafe Taman (decisions/screen-bot-roads.md).
+  const pieceRows = screen.rows.filter(isPieces);
+  const comboOf = (name: string): string | undefined => pieceRows.find((r) => r.includes(name));
   for (const name of seen) {
     const c = byName.get(name);
-    if (c && !c.locked) return { kind: 'build', name, why: `named on screen, own ${c.owned} and the star still waits: ${name}` };
+    if (!c || c.locked) continue;
+    const row = comboOf(name);
+    if (!row) return { kind: 'build', name, why: `named on screen, own ${c.owned} and the star still waits: ${name}` };
+    const key = `${row} | ${name}`;
+    if (again.has(key)) continue;
+    const inRow = seen.filter((x) => row.includes(x));
+    const anchor = inRow.find((x) => x !== name && row.includes(t('combo.atLevel', { name: x, n: '' }).split('(')[0] + '(')) ?? inRow.find((x) => x !== name);
+    return { kind: 'build', name, near: anchor, again: key, why: `combo pieces stand apart: ${name} again${anchor ? `, beside ${anchor}` : ''}` };
   }
   if (seen.length) return { kind: 'wait', why: `named on screen but not buildable now: ${seen.join(', ')}` };
   return { kind: 'cant-tell', why: 'no building named on screen' };
@@ -217,12 +229,15 @@ export function tintSpots(before: number[], after: number[], box: { x: number; y
 const placedAt = new Map<string, [number, number][]>();
 /** The level the player last upgraded a building to, by name. */
 const upgradedTo = new Map<string, number>();
+/** Combo pieces the player built again beside their partner, as "combo line | name". */
+const builtAgain = new Set<string>();
 export const forgetPlaces = (): void => {
   placedAt.clear();
   upgradedTo.clear();
+  builtAgain.clear();
 };
 
-async function placeOnMap(page: Page, before: { strict: number[]; loose: number[] }, name: string): Promise<boolean> {
+async function placeOnMap(page: Page, before: { strict: number[]; loose: number[] }, name: string, near?: string): Promise<boolean> {
   const box = (await page.locator('#map').boundingBox())!;
   const cx = box.x + box.width / 2;
   const cy = box.y + box.height / 2;
@@ -231,7 +246,10 @@ async function placeOnMap(page: Page, before: { strict: number[]; loose: number[
   const spots: [number, number][] = [];
   for (let dy = -Math.floor(box.height / 2 / step) + 1; dy < box.height / 2 / step; dy++)
     for (let dx = -Math.floor(box.width / 2 / step) + 1; dx < box.width / 2 / step; dx++) spots.push([dx * step, dy * step]);
-  spots.sort((a, b) => a[0] ** 2 + a[1] ** 2 - (b[0] ** 2 + b[1] ** 2));
+  // Rings round the map's middle, or round where the player put the partner piece.
+  const at = near ? placedAt.get(near)?.[0] : undefined;
+  const [ox, oy] = at ? [at[0] - cx, at[1] - cy] : [0, 0];
+  spots.sort((a, b) => (a[0] - ox) ** 2 + (a[1] - oy) ** 2 - ((b[0] - ox) ** 2 + (b[1] - oy) ** 2));
   // Tap the map, never the Place/Cancel float that sits under the last tile tried: a tap on its ✕ ended placing,
   // and from the 5th Rumah on every build failed that way (decisions/screen-bot-taps-float.md).
   const onMap = (x: number, y: number): Promise<boolean> => page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.id === 'map', [x, y]);
@@ -327,7 +345,9 @@ export async function act(page: Page, action: Action): Promise<boolean> {
         // The map's pixels with nothing in hand: the sheet covers the screen, not the canvas.
         const before = { strict: await goldCells(page), loose: await goldCells(page, true) };
         await card.first().click();
-        return placeOnMap(page, before, action.name);
+        // Built again or not, the player tries a piece once more only once.
+        if (action.again) builtAgain.add(action.again);
+        return placeOnMap(page, before, action.name, action.near);
       }
     }
     return false;
