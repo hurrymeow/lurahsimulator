@@ -28,7 +28,7 @@ export interface Screen {
 }
 
 export type Action =
-  | { kind: 'build'; name: string; why: string }
+  | { kind: 'build'; name: string; why: string; near?: string; again?: string }
   | { kind: 'upgrade'; name: string; why: string }
   | { kind: 'sk'; why: string }
   | { kind: 'wait'; why: string }
@@ -102,7 +102,7 @@ export async function readCards(page: Page): Promise<Card[]> {
 }
 
 /** Text only: what to do next, given what is on screen. Pure, so it is unit-tested. */
-export function decide(screen: Screen, cards: Card[], upgraded: ReadonlyMap<string, number> = upgradedTo): Action {
+export function decide(screen: Screen, cards: Card[], upgraded: ReadonlyMap<string, number> = upgradedTo, again: { has(key: string): boolean } = builtAgain): Action {
   const all = [screen.goal, ...screen.rows];
   if (all.some((x) => x.includes(t('goal.short.sk')))) return { kind: 'sk', why: 'the goal line says accept your SK' };
   if (!screen.goal && !screen.rows.length) return { kind: 'cant-tell', why: 'no goal on screen' };
@@ -154,9 +154,23 @@ export function decide(screen: Screen, cards: Card[], upgraded: ReadonlyMap<stri
     return c?.locked && c.owned < wanted(name);
   });
   if (saving.length) return { kind: 'wait', why: `saving for: ${saving.join(', ')}` };
+  // A combo whose pieces are all owned but apart: build each piece once more, beside the one the line wants upgraded (or
+  // its first piece), where the player remembers putting it. Once each is built again, the player turns to the other
+  // lines: 37 more Pohon Rindang never formed Kafe Taman (decisions/screen-bot-roads.md).
+  const pieceRows = screen.rows.filter(isPieces);
+  // A piece is a whole entry of the line, so Rumah is no piece of "Rumah Makan (level 2+)".
+  const entries = (row: string): string[] => row.slice(row.indexOf(':') + 1).split(',').map((x) => x.replace(/\(.*\)/, '').trim());
+  const comboOf = (name: string): string | undefined => pieceRows.find((r) => entries(r).includes(name));
   for (const name of seen) {
     const c = byName.get(name);
-    if (c && !c.locked) return { kind: 'build', name, why: `named on screen, own ${c.owned} and the star still waits: ${name}` };
+    if (!c || c.locked) continue;
+    const row = comboOf(name);
+    if (!row) return { kind: 'build', name, why: `named on screen, own ${c.owned} and the star still waits: ${name}` };
+    const key = `${row} | ${name}`;
+    if (again.has(key)) continue;
+    const inRow = seen.filter((x) => entries(row).includes(x));
+    const anchor = inRow.find((x) => x !== name && row.includes(t('combo.atLevel', { name: x, n: '' }).split('(')[0] + '(')) ?? inRow.find((x) => x !== name);
+    return { kind: 'build', name, near: anchor, again: key, why: `combo pieces stand apart: ${name} again${anchor ? `, beside ${anchor}` : ''}` };
   }
   if (seen.length) return { kind: 'wait', why: `named on screen but not buildable now: ${seen.join(', ')}` };
   return { kind: 'cant-tell', why: 'no building named on screen' };
@@ -217,12 +231,22 @@ export function tintSpots(before: number[], after: number[], box: { x: number; y
 const placedAt = new Map<string, [number, number][]>();
 /** The level the player last upgraded a building to, by name. */
 const upgradedTo = new Map<string, number>();
+/**
+ * Combo pieces the player built again beside their partner, as "combo line | name", with the actions left before they
+ * try once more: set once placed, or after three tries that found no spot. A combo that still has not formed is tried
+ * again later, never in a loop (decisions/screen-bot-roads.md).
+ */
+const builtAgain = new Map<string, number>();
+const triedAgain = new Map<string, number>();
+const AGAIN_AFTER = 6;
 export const forgetPlaces = (): void => {
   placedAt.clear();
   upgradedTo.clear();
+  builtAgain.clear();
+  triedAgain.clear();
 };
 
-async function placeOnMap(page: Page, before: { strict: number[]; loose: number[] }, name: string): Promise<boolean> {
+async function placeOnMap(page: Page, before: { strict: number[]; loose: number[] }, name: string, near?: string): Promise<boolean> {
   const box = (await page.locator('#map').boundingBox())!;
   const cx = box.x + box.width / 2;
   const cy = box.y + box.height / 2;
@@ -231,7 +255,10 @@ async function placeOnMap(page: Page, before: { strict: number[]; loose: number[
   const spots: [number, number][] = [];
   for (let dy = -Math.floor(box.height / 2 / step) + 1; dy < box.height / 2 / step; dy++)
     for (let dx = -Math.floor(box.width / 2 / step) + 1; dx < box.width / 2 / step; dx++) spots.push([dx * step, dy * step]);
-  spots.sort((a, b) => a[0] ** 2 + a[1] ** 2 - (b[0] ** 2 + b[1] ** 2));
+  // Rings round the map's middle, or round where the player put the partner piece.
+  const at = near ? placedAt.get(near)?.[0] : undefined;
+  const [ox, oy] = at ? [at[0] - cx, at[1] - cy] : [0, 0];
+  spots.sort((a, b) => (a[0] - ox) ** 2 + (a[1] - oy) ** 2 - ((b[0] - ox) ** 2 + (b[1] - oy) ** 2));
   // Tap the map, never the Place/Cancel float that sits under the last tile tried: a tap on its ✕ ended placing,
   // and from the 5th Rumah on every build failed that way (decisions/screen-bot-taps-float.md).
   const onMap = (x: number, y: number): Promise<boolean> => page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.id === 'map', [x, y]);
@@ -239,6 +266,24 @@ async function placeOnMap(page: Page, before: { strict: number[]; loose: number[
   // `act`), and the look for gold waits for the first tap, which also draws the building in hand.
   let tint: [number, number][] = [];
   let looked = false;
+  let roadless: [number, number] | null = null;
+  // Place shows only while its float is on screen; a card landing on top can hide it between the check and the tap.
+  const canPlace = async (): Promise<boolean> => (await ok.isVisible()) && (await ok.isEnabled());
+  const placeHere = async (dx: number, dy: number): Promise<boolean> => {
+    if (!(await ok.click({ timeout: 2000 }).then(() => true, () => false))) return false;
+    placedAt.set(name, [...(placedAt.get(name) ?? []), [cx + dx, cy + dy]]);
+    return true;
+  };
+  const noRoadText = t('build.noRoad').slice(0, 12);
+  // What the place bar says after a tap, in one read: Place on or off, and the no-road warning.
+  const bar = (): Promise<{ ok: boolean; warn: boolean }> =>
+    page.evaluate((noRoadText) => {
+      const ok = document.getElementById('place-ok') as HTMLButtonElement | null;
+      const shown = !!ok && !ok.disabled && ok.getClientRects().length > 0 && !ok.closest('[hidden]');
+      const info = document.getElementById('place-info');
+      const warn = (info?.querySelector('.warn')?.textContent ?? '').trim().startsWith(noRoadText);
+      return { ok: shown, warn };
+    }, noRoadText);
   for (let i = 0; i < Math.min(spots.length, 160) + tint.length; i++) {
     const [dx, dy] = i < tint.length ? tint[i] : spots[i - tint.length];
     if (!(await onMap(cx + dx, cy + dy))) continue;
@@ -259,18 +304,53 @@ async function placeOnMap(page: Page, before: { strict: number[]; loose: number[
         continue;
       }
     }
-    if (await ok.isEnabled()) {
-      await ok.click();
-      placedAt.set(name, [...(placedAt.get(name) ?? []), [cx + dx, cy + dy]]);
-      return true;
+    const now = await bar();
+    if (now.ok) {
+      // The bar warns when no path reaches the tile: the building would stand idle ("No road" on the map) and house no
+      // one. A player taps on for a spot without the warning, and keeps the first warned one in case none has a road.
+      if (now.warn) {
+        roadless ??= [dx, dy];
+        continue;
+      }
+      if (await placeHere(dx, dy)) return true;
     }
   }
-  await page.locator('#place-exit').click().catch(() => undefined);
+  if (roadless) {
+    await page.mouse.click(cx + roadless[0], cy + roadless[1]);
+    if ((await canPlace()) && (await placeHere(roadless[0], roadless[1]))) return true;
+  }
+  await leavePlacing(page);
   return false;
+}
+
+/**
+ * Leaves build mode with whichever ✕ shows: the float's beside a chosen tile, the bar's before one is chosen. Build mode
+ * pauses the game, so a run left in it stands still (decisions/screen-bot-roads.md).
+ */
+export async function leavePlacing(page: Page): Promise<void> {
+  for (let i = 0; i < 3 && (await page.locator('#placebar').isVisible()); i++)
+    for (const id of ['#place-cancel', '#place-exit'])
+      if (await page.locator(id).isVisible()) {
+        await page.locator(id).click({ timeout: 2000 }).catch(() => undefined);
+        break;
+      }
+}
+
+/**
+ * Taps the Repair all chip when it shows and the kas covers it: broken buildings ("!" on the map) earn nothing. The chip
+ * turns red when the money is short; then the player leaves it. Returns whether it tapped.
+ */
+export async function repairAll(page: Page): Promise<boolean> {
+  const chip = page.locator('#cs-fix');
+  if (!(await chip.isVisible()) || (await chip.evaluate((el) => el.classList.contains('poor')))) return false;
+  await chip.click({ timeout: 2000 }).catch(() => undefined);
+  return true;
 }
 
 /** Does it by tapping. Returns false when the tap path failed (for example, no free spot on screen). */
 export async function act(page: Page, action: Action): Promise<boolean> {
+  for (const [k, n] of builtAgain) if (n <= 1) builtAgain.delete(k);
+  else builtAgain.set(k, n - 1);
   if (action.kind === 'build') {
     const tabs = page.locator('#sheet .build-tabs .tab');
     for (let i = 0; i < Math.max(await tabs.count(), 1); i++) {
@@ -280,7 +360,16 @@ export async function act(page: Page, action: Action): Promise<boolean> {
         // The map's pixels with nothing in hand: the sheet covers the screen, not the canvas.
         const before = { strict: await goldCells(page), loose: await goldCells(page, true) };
         await card.first().click();
-        return placeOnMap(page, before, action.name);
+        const placed = await placeOnMap(page, before, action.name, action.near);
+        if (action.again) {
+          const tries = (triedAgain.get(action.again) ?? 0) + 1;
+          triedAgain.set(action.again, tries);
+          if (placed || tries >= 3) {
+            builtAgain.set(action.again, AGAIN_AFTER);
+            triedAgain.delete(action.again);
+          }
+        }
+        return placed;
       }
     }
     return false;
