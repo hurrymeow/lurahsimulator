@@ -237,22 +237,11 @@ const upgradedTo = new Map<string, number>();
 const builtAgain = new Map<string, number>();
 const triedAgain = new Map<string, number>();
 const AGAIN_AFTER = 6;
-/**
- * Tiles the player tapped and found taken ("Tile already has ...") or with no road beside them, by page coordinates. A
- * player remembers both and stops tapping there; a road can come later, so the no-road ones are forgotten every few
- * placements. Without this a build cost 7 s of taps once the map filled (decisions/screen-bot-roads.md).
- */
-const taken = new Set<string>();
-const noRoad = new Set<string>();
-let placedSinceForget = 0;
 export const forgetPlaces = (): void => {
   placedAt.clear();
   upgradedTo.clear();
   builtAgain.clear();
   triedAgain.clear();
-  taken.clear();
-  noRoad.clear();
-  placedSinceForget = 0;
 };
 
 async function placeOnMap(page: Page, before: { strict: number[]; loose: number[] }, name: string, near?: string): Promise<boolean> {
@@ -281,32 +270,20 @@ async function placeOnMap(page: Page, before: { strict: number[]; loose: number[
   const placeHere = async (dx: number, dy: number): Promise<boolean> => {
     if (!(await ok.click({ timeout: 2000 }).then(() => true, () => false))) return false;
     placedAt.set(name, [...(placedAt.get(name) ?? []), [cx + dx, cy + dy]]);
-    taken.add(key(dx, dy));
-    if (++placedSinceForget >= 8) {
-      noRoad.clear();
-      placedSinceForget = 0;
-    }
     return true;
   };
-  const key = (dx: number, dy: number): string => `${Math.round(cx + dx)},${Math.round(cy + dy)}`;
-  const tileHas = t('sim.tileHas', { name: '' }).trim();
   const noRoadText = t('build.noRoad').slice(0, 12);
-  // What the place bar says after a tap, in one read: Place on or off, the no-road warning, a taken tile.
-  const bar = (): Promise<{ ok: boolean; warn: boolean; has: boolean }> =>
-    page.evaluate(([tileHas, noRoadText]) => {
+  // What the place bar says after a tap, in one read: Place on or off, and the no-road warning.
+  const bar = (): Promise<{ ok: boolean; warn: boolean }> =>
+    page.evaluate((noRoadText) => {
       const ok = document.getElementById('place-ok') as HTMLButtonElement | null;
       const shown = !!ok && !ok.disabled && ok.getClientRects().length > 0 && !ok.closest('[hidden]');
       const info = document.getElementById('place-info');
       const warn = (info?.querySelector('.warn')?.textContent ?? '').trim().startsWith(noRoadText);
-      return { ok: shown, warn, has: !!tileHas && (info?.textContent ?? '').includes(tileHas) };
-    }, [tileHas, noRoadText] as const);
+      return { ok: shown, warn };
+    }, noRoadText);
   for (let i = 0; i < Math.min(spots.length, 160) + tint.length; i++) {
     const [dx, dy] = i < tint.length ? tint[i] : spots[i - tint.length];
-    if (looked && taken.has(key(dx, dy))) continue;
-    if (looked && noRoad.has(key(dx, dy))) {
-      roadless ??= [dx, dy];
-      continue;
-    }
     if (!(await onMap(cx + dx, cy + dy))) continue;
     await page.mouse.click(cx + dx, cy + dy);
     if (!looked) {
@@ -326,12 +303,10 @@ async function placeOnMap(page: Page, before: { strict: number[]; loose: number[
       }
     }
     const now = await bar();
-    if (now.has) taken.add(key(dx, dy));
     if (now.ok) {
       // The bar warns when no path reaches the tile: the building would stand idle ("No road" on the map) and house no
       // one. A player taps on for a spot without the warning, and keeps the first warned one in case none has a road.
       if (now.warn) {
-        noRoad.add(key(dx, dy));
         roadless ??= [dx, dy];
         continue;
       }
