@@ -239,6 +239,12 @@ async function placeOnMap(page: Page, before: { strict: number[]; loose: number[
   // `act`), and the look for gold waits for the first tap, which also draws the building in hand.
   let tint: [number, number][] = [];
   let looked = false;
+  let roadless: [number, number] | null = null;
+  const placeHere = async (dx: number, dy: number): Promise<boolean> => {
+    await ok.click();
+    placedAt.set(name, [...(placedAt.get(name) ?? []), [cx + dx, cy + dy]]);
+    return true;
+  };
   for (let i = 0; i < Math.min(spots.length, 160) + tint.length; i++) {
     const [dx, dy] = i < tint.length ? tint[i] : spots[i - tint.length];
     if (!(await onMap(cx + dx, cy + dy))) continue;
@@ -260,13 +266,39 @@ async function placeOnMap(page: Page, before: { strict: number[]; loose: number[
       }
     }
     if (await ok.isEnabled()) {
-      await ok.click();
-      placedAt.set(name, [...(placedAt.get(name) ?? []), [cx + dx, cy + dy]]);
-      return true;
+      // The bar warns when no path reaches the tile: the building would stand idle ("No road" on the map) and house no
+      // one. A player taps on for a spot without the warning, and keeps the first warned one in case none has a road.
+      if (await noRoadHere(page)) {
+        roadless ??= [dx, dy];
+        continue;
+      }
+      return placeHere(dx, dy);
     }
+  }
+  if (roadless) {
+    await page.mouse.click(cx + roadless[0], cy + roadless[1]);
+    if (await ok.isEnabled()) return placeHere(roadless[0], roadless[1]);
   }
   await page.locator('#place-exit').click().catch(() => undefined);
   return false;
+}
+
+/** The place bar's warning that no path reaches the chosen tile (`build.noRoad`). */
+async function noRoadHere(page: Page): Promise<boolean> {
+  const warn = page.locator('#place-info .warn');
+  if (!(await warn.count())) return false;
+  return ((await warn.first().textContent()) ?? '').trim().startsWith(t('build.noRoad').slice(0, 12));
+}
+
+/**
+ * Taps the Repair all chip when it shows and the kas covers it: broken buildings ("!" on the map) earn nothing. The chip
+ * turns red when the money is short; then the player leaves it. Returns whether it tapped.
+ */
+export async function repairAll(page: Page): Promise<boolean> {
+  const chip = page.locator('#cs-fix');
+  if (!(await chip.isVisible()) || (await chip.evaluate((el) => el.classList.contains('poor')))) return false;
+  await chip.click({ timeout: 2000 }).catch(() => undefined);
+  return true;
 }
 
 /** Does it by tapping. Returns false when the tap path failed (for example, no free spot on screen). */

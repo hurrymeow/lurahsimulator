@@ -1,7 +1,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { type Page } from '@playwright/test';
 import { expect, test } from './fixtures';
-import { act, closeSheet, decide, dismissPopup, forgetPlaces, readCards, readScreen } from './screen-bot';
+import { act, closeSheet, decide, dismissPopup, forgetPlaces, readCards, readScreen, repairAll } from './screen-bot';
 import { gameSeconds, score, type Verdict } from './screen-bot-score';
 import { bName, setLang } from '../../src/i18n';
 import { allDefs } from '../../src/sim/content';
@@ -78,6 +78,7 @@ test('screen-only bot plays the first stars from visible text', async ({ page },
         await dismissPopup(page);
         await page.clock.runFor(700);
       }
+      if (n === 0 && (await repairAll(page)) && process.env.SCREEN_BOT_LOG) console.log(trigger, 'repair all');
       const screen = await timed('read goal', () => readScreen(page));
       const cards = await timed('read cards', () => readCards(page));
       const action = decide(screen, cards);
