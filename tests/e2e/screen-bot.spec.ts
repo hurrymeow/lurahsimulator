@@ -1,7 +1,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { type Page } from '@playwright/test';
 import { expect, test } from './fixtures';
-import { act, closeSheet, decide, dismissPopup, forgetPlaces, readCards, readScreen, repairAll } from './screen-bot';
+import { act, closeSheet, decide, dismissPopup, forgetPlaces, leavePlacing, readCards, readScreen, repairAll } from './screen-bot';
 import { gameSeconds, score, type Verdict } from './screen-bot-score';
 import { bName, setLang } from '../../src/i18n';
 import { allDefs } from '../../src/sim/content';
@@ -85,6 +85,7 @@ test('screen-only bot plays the first stars from visible text', async ({ page },
       const before = await timed('snapshot', () => snapshot(page));
       const tapped = await timed(`act ${action.kind}`, () => act(page, action));
       await closeSheet(page);
+      await leavePlacing(page);
       if (process.env.SCREEN_BOT_LOG) console.log(trigger, gameSeconds(before), action.kind, 'name' in action ? action.name : '', tapped);
       const row: Row = { trigger, t: gameSeconds(before), goal: screen.goal, rows: screen.rows.join(' / '), action: action.kind === 'build' || action.kind === 'upgrade' ? `${action.kind} ${action.name}` : action.kind, detail: action.why, before, tapped };
       rows.push(row);

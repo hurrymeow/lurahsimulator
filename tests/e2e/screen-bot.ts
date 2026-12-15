@@ -240,8 +240,10 @@ async function placeOnMap(page: Page, before: { strict: number[]; loose: number[
   let tint: [number, number][] = [];
   let looked = false;
   let roadless: [number, number] | null = null;
+  // Place shows only while its float is on screen; a card landing on top can hide it between the check and the tap.
+  const canPlace = async (): Promise<boolean> => (await ok.isVisible()) && (await ok.isEnabled());
   const placeHere = async (dx: number, dy: number): Promise<boolean> => {
-    await ok.click();
+    if (!(await ok.click({ timeout: 2000 }).then(() => true, () => false))) return false;
     placedAt.set(name, [...(placedAt.get(name) ?? []), [cx + dx, cy + dy]]);
     return true;
   };
@@ -265,22 +267,35 @@ async function placeOnMap(page: Page, before: { strict: number[]; loose: number[
         continue;
       }
     }
-    if (await ok.isEnabled()) {
+    if (await canPlace()) {
       // The bar warns when no path reaches the tile: the building would stand idle ("No road" on the map) and house no
       // one. A player taps on for a spot without the warning, and keeps the first warned one in case none has a road.
       if (await noRoadHere(page)) {
         roadless ??= [dx, dy];
         continue;
       }
-      return placeHere(dx, dy);
+      if (await placeHere(dx, dy)) return true;
     }
   }
   if (roadless) {
     await page.mouse.click(cx + roadless[0], cy + roadless[1]);
-    if (await ok.isEnabled()) return placeHere(roadless[0], roadless[1]);
+    if ((await canPlace()) && (await placeHere(roadless[0], roadless[1]))) return true;
   }
-  await page.locator('#place-exit').click().catch(() => undefined);
+  await leavePlacing(page);
   return false;
+}
+
+/**
+ * Leaves build mode with whichever ✕ shows: the float's beside a chosen tile, the bar's before one is chosen. Build mode
+ * pauses the game, so a run left in it stands still (decisions/screen-bot-roads.md).
+ */
+export async function leavePlacing(page: Page): Promise<void> {
+  for (let i = 0; i < 3 && (await page.locator('#placebar').isVisible()); i++)
+    for (const id of ['#place-cancel', '#place-exit'])
+      if (await page.locator(id).isVisible()) {
+        await page.locator(id).click({ timeout: 2000 }).catch(() => undefined);
+        break;
+      }
 }
 
 /** The place bar's warning that no path reaches the chosen tile (`build.noRoad`). */
