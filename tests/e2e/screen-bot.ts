@@ -158,7 +158,9 @@ export function decide(screen: Screen, cards: Card[], upgraded: ReadonlyMap<stri
   // its first piece), where the player remembers putting it. Once each is built again, the player turns to the other
   // lines: 37 more Pohon Rindang never formed Kafe Taman (decisions/screen-bot-roads.md).
   const pieceRows = screen.rows.filter(isPieces);
-  const comboOf = (name: string): string | undefined => pieceRows.find((r) => r.includes(name));
+  // A piece is a whole entry of the line, so Rumah is no piece of "Rumah Makan (level 2+)".
+  const entries = (row: string): string[] => row.slice(row.indexOf(':') + 1).split(',').map((x) => x.replace(/\(.*\)/, '').trim());
+  const comboOf = (name: string): string | undefined => pieceRows.find((r) => entries(r).includes(name));
   for (const name of seen) {
     const c = byName.get(name);
     if (!c || c.locked) continue;
@@ -166,7 +168,7 @@ export function decide(screen: Screen, cards: Card[], upgraded: ReadonlyMap<stri
     if (!row) return { kind: 'build', name, why: `named on screen, own ${c.owned} and the star still waits: ${name}` };
     const key = `${row} | ${name}`;
     if (again.has(key)) continue;
-    const inRow = seen.filter((x) => row.includes(x));
+    const inRow = seen.filter((x) => entries(row).includes(x));
     const anchor = inRow.find((x) => x !== name && row.includes(t('combo.atLevel', { name: x, n: '' }).split('(')[0] + '(')) ?? inRow.find((x) => x !== name);
     return { kind: 'build', name, near: anchor, again: key, why: `combo pieces stand apart: ${name} again${anchor ? `, beside ${anchor}` : ''}` };
   }

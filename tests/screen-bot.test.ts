@@ -82,6 +82,17 @@ describe('screen-only bot', () => {
     expect(decide({ goal: 'combo Sayur Segar', rows }, owned, up, done)).toMatchObject({ kind: 'build', name: 'Rumah' });
   });
 
+  it('does not take Rumah for a piece of Rumah Makan', () => {
+    setLang('en');
+    const pieces = t('goal.comboPieces', { pieces: `Pohon Rindang, ${t('combo.atLevel', { name: 'Rumah Makan', n: 2 })}` });
+    const rows = [pieces, t('goal.how.residents')];
+    const owned = [card('Rumah', { owned: 30 }), card('Pohon Rindang', { owned: 1 }), card('Rumah Makan', { owned: 1 })];
+    const done = new Set([`${pieces} | Pohon Rindang`, `${pieces} | Rumah Makan`]);
+    const a = decide({ goal: 'combo Kafe Taman', rows }, owned, new Map([['Rumah Makan', 2]]), done);
+    expect(a).toMatchObject({ kind: 'build', name: 'Rumah' });
+    expect(a).not.toHaveProperty('near');
+  });
+
   it('scores a checkpoint by whether a star line moved', () => {
     const a = newGame(1);
     const b = structuredClone(a);
