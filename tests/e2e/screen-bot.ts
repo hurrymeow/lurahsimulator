@@ -102,7 +102,7 @@ export async function readCards(page: Page): Promise<Card[]> {
 }
 
 /** Text only: what to do next, given what is on screen. Pure, so it is unit-tested. */
-export function decide(screen: Screen, cards: Card[], upgraded: ReadonlyMap<string, number> = upgradedTo, again: ReadonlySet<string> = builtAgain): Action {
+export function decide(screen: Screen, cards: Card[], upgraded: ReadonlyMap<string, number> = upgradedTo, again: { has(key: string): boolean } = builtAgain): Action {
   const all = [screen.goal, ...screen.rows];
   if (all.some((x) => x.includes(t('goal.short.sk')))) return { kind: 'sk', why: 'the goal line says accept your SK' };
   if (!screen.goal && !screen.rows.length) return { kind: 'cant-tell', why: 'no goal on screen' };
@@ -230,11 +230,13 @@ const placedAt = new Map<string, [number, number][]>();
 /** The level the player last upgraded a building to, by name. */
 const upgradedTo = new Map<string, number>();
 /**
- * Combo pieces the player built again beside their partner, as "combo line | name": done once placed, or after three
- * tries that found no spot.
+ * Combo pieces the player built again beside their partner, as "combo line | name", with the actions left before they
+ * try once more: set once placed, or after three tries that found no spot. A combo that still has not formed is tried
+ * again later, never in a loop (decisions/screen-bot-roads.md).
  */
-const builtAgain = new Set<string>();
+const builtAgain = new Map<string, number>();
 const triedAgain = new Map<string, number>();
+const AGAIN_AFTER = 6;
 /**
  * Tiles the player tapped and found taken ("Tile already has ...") or with no road beside them, by page coordinates. A
  * player remembers both and stops tapping there; a road can come later, so the no-road ones are forgotten every few
@@ -370,6 +372,8 @@ export async function repairAll(page: Page): Promise<boolean> {
 
 /** Does it by tapping. Returns false when the tap path failed (for example, no free spot on screen). */
 export async function act(page: Page, action: Action): Promise<boolean> {
+  for (const [k, n] of builtAgain) if (n <= 1) builtAgain.delete(k);
+  else builtAgain.set(k, n - 1);
   if (action.kind === 'build') {
     const tabs = page.locator('#sheet .build-tabs .tab');
     for (let i = 0; i < Math.max(await tabs.count(), 1); i++) {
@@ -383,7 +387,10 @@ export async function act(page: Page, action: Action): Promise<boolean> {
         if (action.again) {
           const tries = (triedAgain.get(action.again) ?? 0) + 1;
           triedAgain.set(action.again, tries);
-          if (placed || tries >= 3) builtAgain.add(action.again);
+          if (placed || tries >= 3) {
+            builtAgain.set(action.again, AGAIN_AFTER);
+            triedAgain.delete(action.again);
+          }
         }
         return placed;
       }
