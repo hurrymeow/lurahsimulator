@@ -229,8 +229,12 @@ export function tintSpots(before: number[], after: number[], box: { x: number; y
 const placedAt = new Map<string, [number, number][]>();
 /** The level the player last upgraded a building to, by name. */
 const upgradedTo = new Map<string, number>();
-/** Combo pieces the player built again beside their partner, as "combo line | name". */
+/**
+ * Combo pieces the player built again beside their partner, as "combo line | name": done once placed, or after three
+ * tries that found no spot.
+ */
 const builtAgain = new Set<string>();
+const triedAgain = new Map<string, number>();
 /**
  * Tiles the player tapped and found taken ("Tile already has ...") or with no road beside them, by page coordinates. A
  * player remembers both and stops tapping there; a road can come later, so the no-road ones are forgotten every few
@@ -243,6 +247,7 @@ export const forgetPlaces = (): void => {
   placedAt.clear();
   upgradedTo.clear();
   builtAgain.clear();
+  triedAgain.clear();
   taken.clear();
   noRoad.clear();
   placedSinceForget = 0;
@@ -374,9 +379,13 @@ export async function act(page: Page, action: Action): Promise<boolean> {
         // The map's pixels with nothing in hand: the sheet covers the screen, not the canvas.
         const before = { strict: await goldCells(page), loose: await goldCells(page, true) };
         await card.first().click();
-        // Built again or not, the player tries a piece once more only once.
-        if (action.again) builtAgain.add(action.again);
-        return placeOnMap(page, before, action.name, action.near);
+        const placed = await placeOnMap(page, before, action.name, action.near);
+        if (action.again) {
+          const tries = (triedAgain.get(action.again) ?? 0) + 1;
+          triedAgain.set(action.again, tries);
+          if (placed || tries >= 3) builtAgain.add(action.again);
+        }
+        return placed;
       }
     }
     return false;
