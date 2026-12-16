@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { decide, tintSpots, type Card } from './e2e/screen-bot';
+import { decide, litSpots, tintSpots, type Card } from './e2e/screen-bot';
 import { score } from './e2e/screen-bot-score';
 import { setLang, t } from '../src/i18n';
 import { addBuilding, newGame } from '../src/sim/state';
@@ -80,6 +80,17 @@ describe('screen-only bot', () => {
     expect(decide({ goal: 'combo Sayur Segar', rows }, owned, up, new Set())).toMatchObject({ kind: 'build', name: 'Kebun Sayur', near: 'Warung Sembako' });
     const done = new Set([`${pieces} | Kebun Sayur`, `${pieces} | Warung Sembako`]);
     expect(decide({ goal: 'combo Sayur Segar', rows }, owned, up, done)).toMatchObject({ kind: 'build', name: 'Rumah' });
+  });
+
+  it('finds road-fed tiles by how far they brighten when a card is picked', () => {
+    // A 10 x 6 grid of cells at light 100: a 3 x 3 patch brightens to 180 (road-fed, 0.53 of the way to white), another
+    // to 130 (free only, 0.2).
+    const cols = 10;
+    const before = new Array(60).fill(100);
+    const after = [...before];
+    for (const [x0, y0, v] of [[1, 1, 180], [6, 1, 130]] as const) for (let y = y0; y < y0 + 3; y++) for (let x = x0; x < x0 + 3; x++) after[y * cols + x] = v;
+    const spots = litSpots([...before, cols], [...after, cols], { x: 0, y: 0 });
+    expect(spots).toEqual([[15, 15]]);
   });
 
   it('does not take Rumah for a piece of Rumah Makan', () => {

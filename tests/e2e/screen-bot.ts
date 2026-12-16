@@ -208,6 +208,58 @@ export async function goldCells(page: Page, loose = false): Promise<number[]> {
   }, [GOLD_CELL, loose ? 1 : 0] as const);
 }
 
+/** Mean light of each map cell (0 to 255), cell count per row last: compared before and after a card is picked. */
+export async function cellLight(page: Page): Promise<number[]> {
+  return page.evaluate((cell) => {
+    const cv = document.getElementById('map') as HTMLCanvasElement | null;
+    const ctx = cv?.getContext('2d');
+    if (!cv || !ctx) return [];
+    const k = cv.width / cv.getBoundingClientRect().width;
+    const px = ctx.getImageData(0, 0, cv.width, cv.height).data;
+    const cols = Math.ceil(cv.width / k / cell);
+    const rows = Math.ceil(cv.height / k / cell);
+    const sum = new Array<number>(cols * rows).fill(0);
+    const n = new Array<number>(cols * rows).fill(0);
+    for (let y = 0; y < cv.height; y++)
+      for (let x = 0; x < cv.width; x++) {
+        const i = (y * cv.width + x) * 4;
+        const c = Math.floor(y / k / cell) * cols + Math.floor(x / k / cell);
+        sum[c] += (px[i] + px[i + 1] + px[i + 2]) / 3;
+        n[c]++;
+      }
+    return sum.map((v, i) => v / Math.max(1, n[i])).concat([cols]);
+  }, GOLD_CELL);
+}
+
+/** The map's light with a card in hand, before the first tap: one frame is let draw (build mode pauses the game). */
+async function litLight(page: Page): Promise<number[]> {
+  await page.clock.fastForward(16).catch(() => undefined);
+  return cellLight(page);
+}
+
+/**
+ * Road-fed free tiles, in page coordinates: cells that moved more than 0.42 of the way to white when the card was
+ * picked. Measured on the rt3 and rw seeds: free tiles move 0.1 to 0.25, road-fed ones 0.45 to 0.65, nothing between.
+ * One spot per patch, the patch's best-surrounded cell, at least 12 px apart.
+ */
+export function litSpots(before: number[], after: number[], box: { x: number; y: number }): [number, number][] {
+  if (before.length !== after.length || !after.length) return [];
+  const cols = after[after.length - 1];
+  const lit = after.slice(0, -1).map((a, i) => (a - before[i]) / Math.max(10, 250 - before[i]) > 0.42);
+  const at = (i: number): [number, number] => [box.x + ((i % cols) + 0.5) * GOLD_CELL, box.y + (Math.floor(i / cols) + 0.5) * GOLD_CELL];
+  const around = (i: number): number => {
+    let n = 0;
+    for (const dy of [-1, 0, 1]) for (const dx of [-1, 0, 1]) if (lit[i + dy * cols + dx] && Math.abs((i % cols) + dx - (i % cols)) <= 1) n++;
+    return n;
+  };
+  const out: [number, number][] = [];
+  for (const i of lit.map((v, i) => (v ? i : -1)).filter((i) => i >= 0 && around(i) >= 6).sort((a, b) => around(b) - around(a))) {
+    const p = at(i);
+    if (out.every(([x, y]) => Math.hypot(x - p[0], y - p[1]) >= 12)) out.push(p);
+  }
+  return out;
+}
+
 /**
  * Where to tap first: cells gold now that were not gold before the card was picked. Those are the tinted combo
  * spots, in page coordinates, the biggest patch's middle first.
@@ -246,7 +298,7 @@ export const forgetPlaces = (): void => {
   triedAgain.clear();
 };
 
-async function placeOnMap(page: Page, before: { strict: number[]; loose: number[] }, name: string, near?: string): Promise<boolean> {
+async function placeOnMap(page: Page, before: { strict: number[]; loose: number[]; light: number[] }, name: string, near?: string): Promise<boolean> {
   const box = (await page.locator('#map').boundingBox())!;
   const cx = box.x + box.width / 2;
   const cy = box.y + box.height / 2;
@@ -258,7 +310,13 @@ async function placeOnMap(page: Page, before: { strict: number[]; loose: number[
   // Rings round the map's middle, or round where the player put the partner piece.
   const at = near ? placedAt.get(near)?.[0] : undefined;
   const [ox, oy] = at ? [at[0] - cx, at[1] - cy] : [0, 0];
-  spots.sort((a, b) => (a[0] - ox) ** 2 + (a[1] - oy) ** 2 - ((b[0] - ox) ** 2 + (b[1] - oy) ** 2));
+  const byNear = (a: [number, number], b: [number, number]): number => (a[0] - ox) ** 2 + (a[1] - oy) ** 2 - ((b[0] - ox) ** 2 + (b[1] - oy) ** 2);
+  spots.sort(byNear);
+  // Before the first tap, the tiles a road reaches glow far brighter than the other free ones (src/render/map.ts): a
+  // player taps those first. The rings stay as the fallback (decisions/screen-bot-road-glow.md).
+  const lit = litSpots(before.light, await litLight(page), box).map(([x, y]) => [x - cx, y - cy] as [number, number]);
+  spots.unshift(...lit.sort(byNear));
+  if (process.env.SCREEN_BOT_LOG && lit.length) console.log('road-fed spots', lit.length);
   // Tap the map, never the Place/Cancel float that sits under the last tile tried: a tap on its ✕ ended placing,
   // and from the 5th Rumah on every build failed that way (decisions/screen-bot-taps-float.md).
   const onMap = (x: number, y: number): Promise<boolean> => page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.id === 'map', [x, y]);
@@ -358,7 +416,7 @@ export async function act(page: Page, action: Action): Promise<boolean> {
       const card = page.locator('#sheet .build-row', { has: page.locator('.card-title strong', { hasText: action.name }) }).locator('.card-btn');
       if (await card.count()) {
         // The map's pixels with nothing in hand: the sheet covers the screen, not the canvas.
-        const before = { strict: await goldCells(page), loose: await goldCells(page, true) };
+        const before = { strict: await goldCells(page), loose: await goldCells(page, true), light: await cellLight(page) };
         await card.first().click();
         const placed = await placeOnMap(page, before, action.name, action.near);
         if (action.again) {
