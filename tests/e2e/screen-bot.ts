@@ -28,7 +28,7 @@ export interface Screen {
 }
 
 export type Action =
-  | { kind: 'build'; name: string; why: string; near?: string; again?: string }
+  | { kind: 'build'; name: string; why: string; near?: string; again?: string; piece?: boolean }
   | { kind: 'upgrade'; name: string; why: string }
   | { kind: 'sk'; why: string }
   | { kind: 'wait'; why: string }
@@ -129,9 +129,12 @@ export function decide(screen: Screen, cards: Card[], upgraded: ReadonlyMap<stri
     for (const f of found.sort((a, b) => a.at - b.at)) if (!seen.includes(f.name)) seen.push(f.name);
   }
   const byName = new Map(cards.map((c) => [c.name, c]));
+  // A piece is a whole entry of a "Place side by side" line, so Rumah is no piece of "Rumah Makan (level 2+)".
+  const entries = (row: string): string[] => row.slice(row.indexOf(':') + 1).split(',').map((x) => x.replace(/\(.*\)/, '').trim());
+  const isPiece = (name: string): boolean => screen.rows.filter(isPieces).some((r) => entries(r).includes(name));
   for (const name of seen) {
     const c = byName.get(name);
-    if (c && !c.locked && c.owned === 0) return { kind: 'build', name, why: `named on screen: ${name}` };
+    if (c && !c.locked && c.owned === 0) return { kind: 'build', name, why: `named on screen: ${name}`, ...(isPiece(name) ? { piece: true } : {}) };
   }
   // Every named building is already owned. A line that still asks for more (residents, combos) means build another,
   // unless another named building is locked and unowned: the player is saving for it.
@@ -158,8 +161,6 @@ export function decide(screen: Screen, cards: Card[], upgraded: ReadonlyMap<stri
   // its first piece), where the player remembers putting it. Once each is built again, the player turns to the other
   // lines: 37 more Pohon Rindang never formed Kafe Taman (decisions/screen-bot-roads.md).
   const pieceRows = screen.rows.filter(isPieces);
-  // A piece is a whole entry of the line, so Rumah is no piece of "Rumah Makan (level 2+)".
-  const entries = (row: string): string[] => row.slice(row.indexOf(':') + 1).split(',').map((x) => x.replace(/\(.*\)/, '').trim());
   const comboOf = (name: string): string | undefined => pieceRows.find((r) => entries(r).includes(name));
   for (const name of seen) {
     const c = byName.get(name);
@@ -170,7 +171,7 @@ export function decide(screen: Screen, cards: Card[], upgraded: ReadonlyMap<stri
     if (again.has(key)) continue;
     const inRow = seen.filter((x) => entries(row).includes(x));
     const anchor = inRow.find((x) => x !== name && row.includes(t('combo.atLevel', { name: x, n: '' }).split('(')[0] + '(')) ?? inRow.find((x) => x !== name);
-    return { kind: 'build', name, near: anchor, again: key, why: `combo pieces stand apart: ${name} again${anchor ? `, beside ${anchor}` : ''}` };
+    return { kind: 'build', name, near: anchor, again: key, piece: true, why: `combo pieces stand apart: ${name} again${anchor ? `, beside ${anchor}` : ''}` };
   }
   if (seen.length) return { kind: 'wait', why: `named on screen but not buildable now: ${seen.join(', ')}` };
   return { kind: 'cant-tell', why: 'no building named on screen' };
@@ -341,7 +342,7 @@ export const forgetPlaces = (): void => {
   triedAgain.clear();
 };
 
-async function placeOnMap(page: Page, before: { strict: number[]; loose: number[] }, name: string, near?: string): Promise<boolean> {
+async function placeOnMap(page: Page, before: { strict: number[]; loose: number[] }, name: string, near?: string, piece = false): Promise<boolean> {
   const box = (await page.locator('#map').boundingBox())!;
   const cx = box.x + box.width / 2;
   const cy = box.y + box.height / 2;
@@ -358,7 +359,12 @@ async function placeOnMap(page: Page, before: { strict: number[]; loose: number[
   // With a card in hand the tiles a road reaches glow far brighter than the other free ones (src/render/map.ts): a player
   // taps those first, nearest the partner piece or the middle. The rings stay as the fallback
   // (decisions/screen-bot-road-glow.md).
-  const lit = litSpots(await glowRatios(page), box).map(([x, y]) => [x - cx, y - cy] as [number, number]).sort(byNear);
+  // A building that is no combo piece leaves the road-fed tiles round the map's middle, where the Kantor RT stands, to
+  // the pieces the Combo book pairs with it: Rumahs there took Rapat Malam's only spots (decisions/screen-bot-road-glow.md).
+  const lit = litSpots(await glowRatios(page), box)
+    .map(([x, y]) => [x - cx, y - cy] as [number, number])
+    .filter(([x, y]) => piece || Math.hypot(x, y) > 45)
+    .sort(byNear);
   if (process.env.SCREEN_BOT_LOG) console.log('road-fed spots', lit.length);
   spots.unshift(...lit);
   // Tap the map, never the Place/Cancel float that sits under the last tile tried: a tap on its ✕ ended placing,
@@ -463,7 +469,7 @@ export async function act(page: Page, action: Action): Promise<boolean> {
         const before = { strict: await goldCells(page), loose: await goldCells(page, true) };
         await keepLight(page);
         await card.first().click();
-        const placed = await placeOnMap(page, before, action.name, action.near);
+        const placed = await placeOnMap(page, before, action.name, action.near, action.piece);
         if (action.again) {
           const tries = (triedAgain.get(action.again) ?? 0) + 1;
           triedAgain.set(action.again, tries);
