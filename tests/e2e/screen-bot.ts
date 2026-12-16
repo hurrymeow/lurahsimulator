@@ -359,11 +359,11 @@ async function placeOnMap(page: Page, before: { strict: number[]; loose: number[
   // With a card in hand the tiles a road reaches glow far brighter than the other free ones (src/render/map.ts): a player
   // taps those first, nearest the partner piece or the middle. The rings stay as the fallback
   // (decisions/screen-bot-road-glow.md).
-  // A building that is no combo piece leaves the road-fed tiles round the map's middle, where the Kantor RT stands, to
-  // the pieces the Combo book pairs with it: Rumahs there took Rapat Malam's only spots (decisions/screen-bot-road-glow.md).
+  // A building that is no combo piece leaves the road-fed tiles round the map's middle (a fifth of its width, as tiles
+  // scale with it), where the Kantor RT stands, to the pieces the Combo book pairs with it: Rumahs there took Rapat Malam's only spots (decisions/screen-bot-road-glow.md).
   const lit = litSpots(await glowRatios(page), box)
     .map(([x, y]) => [x - cx, y - cy] as [number, number])
-    .filter(([x, y]) => piece || Math.hypot(x, y) > 45)
+    .filter(([x, y]) => piece || Math.hypot(x, y) > box.width * 0.2)
     .sort(byNear);
   if (process.env.SCREEN_BOT_LOG) console.log('road-fed spots', lit.length);
   spots.unshift(...lit);
