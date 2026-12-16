@@ -83,14 +83,11 @@ describe('screen-only bot', () => {
   });
 
   it('finds road-fed tiles by how far they brighten when a card is picked', () => {
-    // A 10 x 6 grid of cells at light 100: a 3 x 3 patch brightens to 180 (road-fed, 0.53 of the way to white), another
-    // to 130 (free only, 0.2).
+    // A 10 x 6 grid of cells: a 3 x 3 patch moved 0.53 of the way to white (road-fed), another 0.2 (free only).
     const cols = 10;
-    const before = new Array(60).fill(100);
-    const after = [...before];
-    for (const [x0, y0, v] of [[1, 1, 180], [6, 1, 130]] as const) for (let y = y0; y < y0 + 3; y++) for (let x = x0; x < x0 + 3; x++) after[y * cols + x] = v;
-    const spots = litSpots([...before, cols], [...after, cols], { x: 0, y: 0 });
-    expect(spots).toEqual([[15, 15]]);
+    const ratios = new Array(60).fill(0);
+    for (const [x0, y0, v] of [[1, 1, 0.53], [6, 1, 0.2]] as const) for (let y = y0; y < y0 + 3; y++) for (let x = x0; x < x0 + 3; x++) ratios[y * cols + x] = v;
+    expect(litSpots([...ratios, cols], { x: 0, y: 0 })).toEqual([[15, 15]]);
   });
 
   it('does not take Rumah for a piece of Rumah Makan', () => {
