@@ -28,7 +28,7 @@ export interface Screen {
 }
 
 export type Action =
-  | { kind: 'build'; name: string; why: string; near?: string; again?: string }
+  | { kind: 'build'; name: string; why: string; near?: string; again?: string; piece?: boolean }
   | { kind: 'upgrade'; name: string; why: string }
   | { kind: 'sk'; why: string }
   | { kind: 'wait'; why: string }
@@ -129,9 +129,12 @@ export function decide(screen: Screen, cards: Card[], upgraded: ReadonlyMap<stri
     for (const f of found.sort((a, b) => a.at - b.at)) if (!seen.includes(f.name)) seen.push(f.name);
   }
   const byName = new Map(cards.map((c) => [c.name, c]));
+  // A piece is a whole entry of a "Place side by side" line, so Rumah is no piece of "Rumah Makan (level 2+)".
+  const entries = (row: string): string[] => row.slice(row.indexOf(':') + 1).split(',').map((x) => x.replace(/\(.*\)/, '').trim());
+  const isPiece = (name: string): boolean => screen.rows.filter(isPieces).some((r) => entries(r).includes(name));
   for (const name of seen) {
     const c = byName.get(name);
-    if (c && !c.locked && c.owned === 0) return { kind: 'build', name, why: `named on screen: ${name}` };
+    if (c && !c.locked && c.owned === 0) return { kind: 'build', name, why: `named on screen: ${name}`, ...(isPiece(name) ? { piece: true } : {}) };
   }
   // Every named building is already owned. A line that still asks for more (residents, combos) means build another,
   // unless another named building is locked and unowned: the player is saving for it.
@@ -158,8 +161,6 @@ export function decide(screen: Screen, cards: Card[], upgraded: ReadonlyMap<stri
   // its first piece), where the player remembers putting it. Once each is built again, the player turns to the other
   // lines: 37 more Pohon Rindang never formed Kafe Taman (decisions/screen-bot-roads.md).
   const pieceRows = screen.rows.filter(isPieces);
-  // A piece is a whole entry of the line, so Rumah is no piece of "Rumah Makan (level 2+)".
-  const entries = (row: string): string[] => row.slice(row.indexOf(':') + 1).split(',').map((x) => x.replace(/\(.*\)/, '').trim());
   const comboOf = (name: string): string | undefined => pieceRows.find((r) => entries(r).includes(name));
   for (const name of seen) {
     const c = byName.get(name);
@@ -170,7 +171,7 @@ export function decide(screen: Screen, cards: Card[], upgraded: ReadonlyMap<stri
     if (again.has(key)) continue;
     const inRow = seen.filter((x) => entries(row).includes(x));
     const anchor = inRow.find((x) => x !== name && row.includes(t('combo.atLevel', { name: x, n: '' }).split('(')[0] + '(')) ?? inRow.find((x) => x !== name);
-    return { kind: 'build', name, near: anchor, again: key, why: `combo pieces stand apart: ${name} again${anchor ? `, beside ${anchor}` : ''}` };
+    return { kind: 'build', name, near: anchor, again: key, piece: true, why: `combo pieces stand apart: ${name} again${anchor ? `, beside ${anchor}` : ''}` };
   }
   if (seen.length) return { kind: 'wait', why: `named on screen but not buildable now: ${seen.join(', ')}` };
   return { kind: 'cant-tell', why: 'no building named on screen' };
@@ -206,6 +207,101 @@ export async function goldCells(page: Page, loose = false): Promise<number[]> {
     const need = (cell * k) ** 2 * 0.3;
     return hits.map((h): number => (h >= need ? 1 : 0)).concat([cols]);
   }, [GOLD_CELL, loose ? 1 : 0] as const);
+}
+
+/**
+ * The map's light before a card is picked, kept in the page as the player's own picture of it (not game state): what
+ * `glowRatios` compares the glowing frame against.
+ */
+export async function keepLight(page: Page): Promise<void> {
+  await page.evaluate(() => {
+    const cv = document.getElementById('map') as HTMLCanvasElement | null;
+    const ctx = cv?.getContext('2d');
+    if (!cv || !ctx) return;
+    const px = ctx.getImageData(0, 0, cv.width, cv.height).data;
+    const lum = new Float32Array(cv.width * cv.height);
+    for (let i = 0; i < lum.length; i++) lum[i] = (px[i * 4] + px[i * 4 + 1] + px[i * 4 + 2]) / 3;
+    (window as unknown as { screenBotLight?: unknown }).screenBotLight = { w: cv.width, h: cv.height, lum };
+  });
+}
+
+/**
+ * How far each map cell moved toward white since `keepLight`, cell count per row last. Picking a card resizes the map,
+ * so the two pictures are first lined up: the vertical shift with the least difference, tried a canvas pixel at a time.
+ * One frame is let draw first; build mode pauses the game, so no game time passes.
+ */
+async function glowRatios(page: Page): Promise<number[]> {
+  await page.clock.fastForward(16).catch(() => undefined);
+  return page.evaluate((cell) => {
+    const kept = (window as unknown as { screenBotLight?: { w: number; h: number; lum: Float32Array } }).screenBotLight;
+    const cv = document.getElementById('map') as HTMLCanvasElement | null;
+    const ctx = cv?.getContext('2d');
+    if (!kept || !cv || !ctx || kept.w !== cv.width) return [];
+    const px = ctx.getImageData(0, 0, cv.width, cv.height).data;
+    const w = cv.width;
+    const h = cv.height;
+    const lum = (x: number, y: number): number => {
+      const i = (y * w + x) * 4;
+      return (px[i] + px[i + 1] + px[i + 2]) / 3;
+    };
+    const k = w / cv.getBoundingClientRect().width;
+    const reach = Math.ceil(40 * k);
+    let best = 0;
+    let bestErr = Infinity;
+    for (let dy = -reach; dy <= reach; dy++) {
+      let err = 0;
+      let n = 0;
+      for (let y = reach; y < Math.min(h, kept.h) - reach; y += 5)
+        for (let x = 0; x < w; x += 5) {
+          const y0 = y + dy;
+          if (y0 < 0 || y0 >= kept.h) continue;
+          err += Math.abs(lum(x, y) - kept.lum[y0 * w + x]);
+          n++;
+        }
+      if (n && err / n < bestErr) {
+        bestErr = err / n;
+        best = dy;
+      }
+    }
+    const cols = Math.ceil(w / k / cell);
+    const rows = Math.ceil(h / k / cell);
+    const sum = new Array<number>(cols * rows).fill(0);
+    const cnt = new Array<number>(cols * rows).fill(0);
+    for (let y = 0; y < h; y++) {
+      const y0 = y + best;
+      if (y0 < 0 || y0 >= kept.h) continue;
+      for (let x = 0; x < w; x++) {
+        const b = kept.lum[y0 * w + x];
+        const c = Math.floor(y / k / cell) * cols + Math.floor(x / k / cell);
+        sum[c] += (lum(x, y) - b) / Math.max(10, 250 - b);
+        cnt[c]++;
+      }
+    }
+    return sum.map((v, i) => (cnt[i] ? v / cnt[i] : 0)).concat([cols]);
+  }, GOLD_CELL);
+}
+
+/**
+ * Road-fed free tiles, in page coordinates: cells that moved more than 0.42 of the way to white when the card was
+ * picked (`ratios` from `glowRatios`). Measured on the rt3 and rw seeds: free tiles move 0.1 to 0.25, road-fed ones
+ * 0.45 to 0.65, nothing between. One spot per patch, the patch's best-surrounded cell, at least 12 px apart.
+ */
+export function litSpots(ratios: number[], box: { x: number; y: number }): [number, number][] {
+  if (ratios.length < 2) return [];
+  const cols = ratios[ratios.length - 1];
+  const lit = ratios.slice(0, -1).map((r) => r > 0.42);
+  const at = (i: number): [number, number] => [box.x + ((i % cols) + 0.5) * GOLD_CELL, box.y + (Math.floor(i / cols) + 0.5) * GOLD_CELL];
+  const around = (i: number): number => {
+    let n = 0;
+    for (const dy of [-1, 0, 1]) for (const dx of [-1, 0, 1]) if ((i % cols) + dx >= 0 && (i % cols) + dx < cols && lit[i + dy * cols + dx]) n++;
+    return n;
+  };
+  const out: [number, number][] = [];
+  for (const i of lit.map((v, i) => (v ? i : -1)).filter((i) => i >= 0 && around(i) >= 5).sort((a, b) => around(b) - around(a))) {
+    const p = at(i);
+    if (out.every(([x, y]) => Math.hypot(x - p[0], y - p[1]) >= 12)) out.push(p);
+  }
+  return out;
 }
 
 /**
@@ -246,7 +342,7 @@ export const forgetPlaces = (): void => {
   triedAgain.clear();
 };
 
-async function placeOnMap(page: Page, before: { strict: number[]; loose: number[] }, name: string, near?: string): Promise<boolean> {
+async function placeOnMap(page: Page, before: { strict: number[]; loose: number[] }, name: string, near?: string, piece = false): Promise<boolean> {
   const box = (await page.locator('#map').boundingBox())!;
   const cx = box.x + box.width / 2;
   const cy = box.y + box.height / 2;
@@ -258,7 +354,19 @@ async function placeOnMap(page: Page, before: { strict: number[]; loose: number[
   // Rings round the map's middle, or round where the player put the partner piece.
   const at = near ? placedAt.get(near)?.[0] : undefined;
   const [ox, oy] = at ? [at[0] - cx, at[1] - cy] : [0, 0];
-  spots.sort((a, b) => (a[0] - ox) ** 2 + (a[1] - oy) ** 2 - ((b[0] - ox) ** 2 + (b[1] - oy) ** 2));
+  const byNear = (a: [number, number], b: [number, number]): number => (a[0] - ox) ** 2 + (a[1] - oy) ** 2 - ((b[0] - ox) ** 2 + (b[1] - oy) ** 2);
+  spots.sort(byNear);
+  // With a card in hand the tiles a road reaches glow far brighter than the other free ones (src/render/map.ts): a player
+  // taps those first, nearest the partner piece or the middle. The rings stay as the fallback
+  // (decisions/screen-bot-road-glow.md).
+  // A building that is no combo piece leaves the road-fed tiles round the map's middle (a fifth of its width, as tiles
+  // scale with it), where the Kantor RT stands, to the pieces the Combo book pairs with it: Rumahs there took Rapat Malam's only spots (decisions/screen-bot-road-glow.md).
+  const lit = litSpots(await glowRatios(page), box)
+    .map(([x, y]) => [x - cx, y - cy] as [number, number])
+    .filter(([x, y]) => piece || Math.hypot(x, y) > box.width * 0.2)
+    .sort(byNear);
+  if (process.env.SCREEN_BOT_LOG) console.log('road-fed spots', lit.length);
+  spots.unshift(...lit);
   // Tap the map, never the Place/Cancel float that sits under the last tile tried: a tap on its ✕ ended placing,
   // and from the 5th Rumah on every build failed that way (decisions/screen-bot-taps-float.md).
   const onMap = (x: number, y: number): Promise<boolean> => page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.id === 'map', [x, y]);
@@ -359,8 +467,9 @@ export async function act(page: Page, action: Action): Promise<boolean> {
       if (await card.count()) {
         // The map's pixels with nothing in hand: the sheet covers the screen, not the canvas.
         const before = { strict: await goldCells(page), loose: await goldCells(page, true) };
+        await keepLight(page);
         await card.first().click();
-        const placed = await placeOnMap(page, before, action.name, action.near);
+        const placed = await placeOnMap(page, before, action.name, action.near, action.piece);
         if (action.again) {
           const tries = (triedAgain.get(action.again) ?? 0) + 1;
           triedAgain.set(action.again, tries);
