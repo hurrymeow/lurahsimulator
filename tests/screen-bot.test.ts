@@ -91,6 +91,12 @@ describe('screen-only bot', () => {
     expect(litSpots([...ratios, cols], { x: 0, y: 0 })).toEqual([[15, 15]]);
   });
 
+  it('builds a second Wifi Tower beside the first when the combo names it twice', () => {
+    setLang('en');
+    const rows = [t('goal.comboPieces', { pieces: 'Wifi Tower, Wifi Tower' })];
+    expect(decide({ goal: 'combo Perang Kuota', rows }, [card('Wifi Tower', { owned: 2 })], new Map(), new Set())).toMatchObject({ kind: 'build', name: 'Wifi Tower', near: 'Wifi Tower' });
+  });
+
   it('does not take Rumah for a piece of Rumah Makan', () => {
     setLang('en');
     const pieces = t('goal.comboPieces', { pieces: `Pohon Rindang, ${t('combo.atLevel', { name: 'Rumah Makan', n: 2 })}` });

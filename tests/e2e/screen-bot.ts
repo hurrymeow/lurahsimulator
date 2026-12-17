@@ -172,7 +172,9 @@ export function decide(screen: Screen, cards: Card[], upgraded: ReadonlyMap<stri
     // The piece the line wants at a level is the anchor: a new one starts at level 1 and never completes the combo.
     if (row.includes(t('combo.atLevel', { name, n: '' }).split('(')[0] + '(')) continue;
     const inRow = seen.filter((x) => entries(row).includes(x));
-    const anchor = inRow.find((x) => x !== name && row.includes(t('combo.atLevel', { name: x, n: '' }).split('(')[0] + '(')) ?? inRow.find((x) => x !== name);
+    // A combo that names one building twice (Perang Kuota: Wifi Tower, Wifi Tower) pairs the new one with the one owned.
+    const twice = entries(row).filter((x) => x === name).length > 1;
+    const anchor = inRow.find((x) => x !== name && row.includes(t('combo.atLevel', { name: x, n: '' }).split('(')[0] + '(')) ?? inRow.find((x) => x !== name) ?? (twice ? name : undefined);
     return { kind: 'build', name, near: anchor, again: key, piece: true, why: `combo pieces stand apart: ${name} again${anchor ? `, beside ${anchor}` : ''}` };
   }
   if (seen.length) return { kind: 'wait', why: `named on screen but not buildable now: ${seen.join(', ')}` };
