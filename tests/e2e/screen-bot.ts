@@ -413,6 +413,7 @@ async function placeOnMap(page: Page, before: { strict: number[]; loose: number[
       }
     }
     const now = await bar();
+    if (process.env.SCREEN_BOT_TAPS === name) console.log('tap', i < tint.length ? 'pre' : 'ring', Math.round(dx), Math.round(dy), JSON.stringify(now), (await page.locator('#place-info').innerText().catch(() => '')).replace(/\s+/g, ' '));
     if (now.ok) {
       // The bar warns when no path reaches the tile: the building would stand idle ("No road" on the map) and house no
       // one. A player taps on for a spot without the warning, and keeps the first warned one in case none has a road.
