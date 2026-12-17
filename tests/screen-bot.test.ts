@@ -78,7 +78,8 @@ describe('screen-only bot', () => {
     const owned = [card('Rumah', { owned: 12 }), card('Kebun Sayur', { owned: 1 }), card('Warung Sembako', { owned: 1 })];
     const up = new Map([['Warung Sembako', 2]]);
     expect(decide({ goal: 'combo Sayur Segar', rows }, owned, up, new Set())).toMatchObject({ kind: 'build', name: 'Kebun Sayur', near: 'Warung Sembako' });
-    const done = new Set([`${pieces} | Kebun Sayur`, `${pieces} | Warung Sembako`]);
+    // The Warung the line wants at level 2 is never built again: a new one starts at level 1.
+    const done = new Set([`${pieces} | Kebun Sayur`]);
     expect(decide({ goal: 'combo Sayur Segar', rows }, owned, up, done)).toMatchObject({ kind: 'build', name: 'Rumah' });
   });
 

@@ -169,6 +169,8 @@ export function decide(screen: Screen, cards: Card[], upgraded: ReadonlyMap<stri
     if (!row) return { kind: 'build', name, why: `named on screen, own ${c.owned} and the star still waits: ${name}` };
     const key = `${row} | ${name}`;
     if (again.has(key)) continue;
+    // The piece the line wants at a level is the anchor: a new one starts at level 1 and never completes the combo.
+    if (row.includes(t('combo.atLevel', { name, n: '' }).split('(')[0] + '(')) continue;
     const inRow = seen.filter((x) => entries(row).includes(x));
     const anchor = inRow.find((x) => x !== name && row.includes(t('combo.atLevel', { name: x, n: '' }).split('(')[0] + '(')) ?? inRow.find((x) => x !== name);
     return { kind: 'build', name, near: anchor, again: key, piece: true, why: `combo pieces stand apart: ${name} again${anchor ? `, beside ${anchor}` : ''}` };
@@ -325,8 +327,9 @@ export function tintSpots(before: number[], after: number[], box: { x: number; y
  */
 /** Where the player put each building, by name: the tap that placed it, in page coordinates. A player remembers this. */
 const placedAt = new Map<string, [number, number][]>();
-/** The level the player last upgraded a building to, by name. */
+/** The level the player last upgraded a building to, by name, and where that building stands. */
 const upgradedTo = new Map<string, number>();
+const upgradedAt = new Map<string, [number, number]>();
 /**
  * Combo pieces the player built again beside their partner, as "combo line | name", with the actions left before they
  * try once more: set once placed, or after three tries that found no spot. A combo that still has not formed is tried
@@ -338,6 +341,7 @@ const AGAIN_AFTER = 6;
 export const forgetPlaces = (): void => {
   placedAt.clear();
   upgradedTo.clear();
+  upgradedAt.clear();
   builtAgain.clear();
   triedAgain.clear();
 };
@@ -352,7 +356,8 @@ async function placeOnMap(page: Page, before: { strict: number[]; loose: number[
   for (let dy = -Math.floor(box.height / 2 / step) + 1; dy < box.height / 2 / step; dy++)
     for (let dx = -Math.floor(box.width / 2 / step) + 1; dx < box.width / 2 / step; dx++) spots.push([dx * step, dy * step]);
   // Rings round the map's middle, or round where the player put the partner piece.
-  const at = near ? placedAt.get(near)?.[0] : undefined;
+  // The partner the player upgraded, where they upgraded it; else the first one they placed.
+  const at = near ? (upgradedAt.get(near) ?? placedAt.get(near)?.[0]) : undefined;
   const [ox, oy] = at ? [at[0] - cx, at[1] - cy] : [0, 0];
   const byNear = (a: [number, number], b: [number, number]): number => (a[0] - ox) ** 2 + (a[1] - oy) ** 2 - ((b[0] - ox) ** 2 + (b[1] - oy) ** 2);
   spots.sort(byNear);
@@ -529,6 +534,7 @@ async function upgradeOnMap(page: Page, name: string): Promise<boolean> {
     const to = Number(/(\d+)/.exec((await up.first().textContent()) ?? '')?.[1] ?? 0);
     await up.first().click();
     if (to) upgradedTo.set(name, Math.max(upgradedTo.get(name) ?? 1, to));
+    upgradedAt.set(name, [x, y]);
     await closeSheet(page);
     return true;
   }
