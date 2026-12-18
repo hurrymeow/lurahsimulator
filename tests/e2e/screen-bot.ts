@@ -340,7 +340,7 @@ const upgradedAt = new Map<string, [number, number]>();
 const builtAgain = new Map<string, number>();
 const triedAgain = new Map<string, number>();
 const AGAIN_AFTER = 6;
-// A building that found no free tile on screen: the RT's land is full, so for the next few actions the player upgrades
+// A building that found no free road-fed tile on screen: the RT's land is full, so for the next few actions the player upgrades
 // one they own (a Rumah's teras and second floor add beds) instead of tapping the whole map again
 // (decisions/screen-bot-full-map.md).
 const mapFull = new Map<string, number>();
@@ -353,7 +353,7 @@ export const forgetPlaces = (): void => {
   triedAgain.clear();
 };
 
-/** True when placed; 'full' when no tile on screen took the building at all, not even one without a road. */
+/** True when placed; 'full' when no tile on screen a road reaches takes the building (pieces also try a roadless one). */
 async function placeOnMap(page: Page, before: { strict: number[]; loose: number[] }, name: string, near?: string, piece = false): Promise<boolean | 'full'> {
   const box = (await page.locator('#map').boundingBox())!;
   const cx = box.x + box.width / 2;
@@ -437,7 +437,13 @@ async function placeOnMap(page: Page, before: { strict: number[]; loose: number[
       if (await placeHere(dx, dy)) return true;
     }
   }
-  if (roadless) {
+  // Only tiles no road reaches: a building that is no combo piece would stand idle there and house no one, so the player
+  // upgrades one they own instead (decisions/screen-bot-full-map.md).
+  if (roadless && !piece) {
+    await leavePlacing(page);
+    return 'full';
+  }
+  if (roadless && (await onMap(cx + roadless[0], cy + roadless[1]))) {
     await page.mouse.click(cx + roadless[0], cy + roadless[1]);
     if ((await canPlace()) && (await placeHere(roadless[0], roadless[1]))) return true;
   }
@@ -489,7 +495,7 @@ export async function act(page: Page, action: Action): Promise<boolean> {
         const placed = await placeOnMap(page, before, action.name, action.near, action.piece);
         if (placed === 'full' && !action.piece && placedAt.get(action.name)?.length) {
           mapFull.set(action.name, AGAIN_AFTER);
-          if (process.env.SCREEN_BOT_LOG) console.log('no free tile for', action.name, '- upgrade one instead');
+          if (process.env.SCREEN_BOT_LOG) console.log('no road-fed tile for', action.name, '- upgrade one instead');
           return upgradeOnMap(page, action.name);
         }
         if (action.again) {
