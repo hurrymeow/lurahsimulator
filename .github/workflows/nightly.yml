@@ -150,7 +150,12 @@ jobs:
       - run: npx playwright test --project=${{ matrix.project }} --trace off --reporter=list --retries=0
         env:
           SCREEN_BOT: '1'
+          # One line per bot round and the wall time by phase, so a failure can be traced from the job log alone.
+          SCREEN_BOT_LOG: '1'
       - run: cat reports/screen-bot/*.summary.json >> "$GITHUB_STEP_SUMMARY"
+        if: ${{ !cancelled() }}
+      # The CSV again in the log: sessions that cannot download artifacts read the verdicts here.
+      - run: cat reports/screen-bot/*.csv
         if: ${{ !cancelled() }}
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
