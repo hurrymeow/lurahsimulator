@@ -340,7 +340,12 @@ const upgradedAt = new Map<string, [number, number]>();
 const builtAgain = new Map<string, number>();
 const triedAgain = new Map<string, number>();
 const AGAIN_AFTER = 6;
+// A building that found no free road-fed tile on screen: the RT's land is full, so for the next few actions the player upgrades
+// one they own (a Rumah's teras and second floor add beds) instead of tapping the whole map again
+// (decisions/screen-bot-full-map.md).
+const mapFull = new Map<string, number>();
 export const forgetPlaces = (): void => {
+  mapFull.clear();
   placedAt.clear();
   upgradedTo.clear();
   upgradedAt.clear();
@@ -348,7 +353,8 @@ export const forgetPlaces = (): void => {
   triedAgain.clear();
 };
 
-async function placeOnMap(page: Page, before: { strict: number[]; loose: number[] }, name: string, near?: string, piece = false): Promise<boolean> {
+/** True when placed; 'full' when no tile on screen a road reaches takes the building (pieces also try a roadless one). */
+async function placeOnMap(page: Page, before: { strict: number[]; loose: number[] }, name: string, near?: string, piece = false): Promise<boolean | 'full'> {
   const box = (await page.locator('#map').boundingBox())!;
   const cx = box.x + box.width / 2;
   const cy = box.y + box.height / 2;
@@ -431,12 +437,18 @@ async function placeOnMap(page: Page, before: { strict: number[]; loose: number[
       if (await placeHere(dx, dy)) return true;
     }
   }
-  if (roadless) {
+  // Only tiles no road reaches: a building that is no combo piece would stand idle there and house no one, so the player
+  // upgrades one they own instead (decisions/screen-bot-full-map.md).
+  if (roadless && !piece) {
+    await leavePlacing(page);
+    return 'full';
+  }
+  if (roadless && (await onMap(cx + roadless[0], cy + roadless[1]))) {
     await page.mouse.click(cx + roadless[0], cy + roadless[1]);
     if ((await canPlace()) && (await placeHere(roadless[0], roadless[1]))) return true;
   }
   await leavePlacing(page);
-  return false;
+  return roadless ? false : 'full';
 }
 
 /**
@@ -467,6 +479,9 @@ export async function repairAll(page: Page): Promise<boolean> {
 export async function act(page: Page, action: Action): Promise<boolean> {
   for (const [k, n] of builtAgain) if (n <= 1) builtAgain.delete(k);
   else builtAgain.set(k, n - 1);
+  for (const [k, n] of mapFull) if (n <= 1) mapFull.delete(k);
+  else mapFull.set(k, n - 1);
+  if (action.kind === 'build' && mapFull.has(action.name) && !action.piece) return upgradeOnMap(page, action.name);
   if (action.kind === 'build') {
     const tabs = page.locator('#sheet .build-tabs .tab');
     for (let i = 0; i < Math.max(await tabs.count(), 1); i++) {
@@ -478,6 +493,11 @@ export async function act(page: Page, action: Action): Promise<boolean> {
         await keepLight(page);
         await card.first().click();
         const placed = await placeOnMap(page, before, action.name, action.near, action.piece);
+        if (placed === 'full' && !action.piece && placedAt.get(action.name)?.length) {
+          mapFull.set(action.name, AGAIN_AFTER);
+          if (process.env.SCREEN_BOT_LOG) console.log('no road-fed tile for', action.name, '- upgrade one instead');
+          return upgradeOnMap(page, action.name);
+        }
         if (action.again) {
           const tries = (triedAgain.get(action.again) ?? 0) + 1;
           triedAgain.set(action.again, tries);
@@ -486,7 +506,7 @@ export async function act(page: Page, action: Action): Promise<boolean> {
             triedAgain.delete(action.again);
           }
         }
-        return placed;
+        return placed === true;
       }
     }
     return false;
@@ -528,7 +548,13 @@ async function upgradeOnMap(page: Page, name: string): Promise<boolean> {
       continue;
     }
     const up = page.locator('#sheet .action .btn', { hasText: t('insp.upgradeTo', { n: 9, cost: '' }).split('9')[0].trim() });
-    if (!(await up.count()) || !(await up.first().isEnabled())) {
+    // No button: this one is at its top level, so the player tries the next one they placed.
+    if (!(await up.count())) {
+      log('button missing (top level)');
+      await closeSheet(page);
+      continue;
+    }
+    if (!(await up.first().isEnabled())) {
       log(`button ${(await up.count()) ? 'off' : 'missing'}: ${((await page.locator('#sheet .reason').allTextContents()).join(' | ') || (await page.locator('#sheet').innerText()).slice(0, 200)).replace(/\s+/g, ' ')}`);
       await closeSheet(page);
       return false;
