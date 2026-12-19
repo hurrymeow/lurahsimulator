@@ -102,7 +102,7 @@ export async function readCards(page: Page): Promise<Card[]> {
 }
 
 /** Text only: what to do next, given what is on screen. Pure, so it is unit-tested. */
-export function decide(screen: Screen, cards: Card[], upgraded: ReadonlyMap<string, number> = upgradedTo, again: { has(key: string): boolean } = builtAgain): Action {
+export function decide(screen: Screen, cards: Card[], upgraded: ReadonlyMap<string, number> = upgradedTo, again: { has(key: string): boolean } = builtAgain, full: { has(name: string): boolean } = mapFull): Action {
   const all = [screen.goal, ...screen.rows];
   if (all.some((x) => x.includes(t('goal.short.sk')))) return { kind: 'sk', why: 'the goal line says accept your SK' };
   if (!screen.goal && !screen.rows.length) return { kind: 'cant-tell', why: 'no goal on screen' };
@@ -134,7 +134,9 @@ export function decide(screen: Screen, cards: Card[], upgraded: ReadonlyMap<stri
   const isPiece = (name: string): boolean => screen.rows.filter(isPieces).some((r) => entries(r).includes(name));
   for (const name of seen) {
     const c = byName.get(name);
-    if (c && !c.locked && c.owned === 0) return { kind: 'build', name, why: `named on screen: ${name}`, ...(isPiece(name) ? { piece: true } : {}) };
+    // A new building that just found no road-fed tile on screen is passed over for a while: the player turns to the next
+    // name, usually the ★ line's Rumah, and upgrades one (decisions/screen-bot-full-skip.md).
+    if (c && !c.locked && c.owned === 0 && !(full.has(name) && !isPiece(name))) return { kind: 'build', name, why: `named on screen: ${name}`, ...(isPiece(name) ? { piece: true } : {}) };
   }
   // Every named building is already owned. A line that still asks for more (residents, combos) means build another,
   // unless another named building is locked and unowned: the player is saving for it.
@@ -493,10 +495,11 @@ export async function act(page: Page, action: Action): Promise<boolean> {
         await keepLight(page);
         await card.first().click();
         const placed = await placeOnMap(page, before, action.name, action.near, action.piece);
-        if (placed === 'full' && !action.piece && placedAt.get(action.name)?.length) {
+        if (placed === 'full' && !action.piece) {
           mapFull.set(action.name, AGAIN_AFTER);
-          if (process.env.SCREEN_BOT_LOG) console.log('no road-fed tile for', action.name, '- upgrade one instead');
-          return upgradeOnMap(page, action.name);
+          const owned = !!placedAt.get(action.name)?.length;
+          if (process.env.SCREEN_BOT_LOG) console.log('no road-fed tile for', action.name, owned ? '- upgrade one instead' : '- pass it over');
+          return owned ? upgradeOnMap(page, action.name) : false;
         }
         if (action.again) {
           const tries = (triedAgain.get(action.again) ?? 0) + 1;
