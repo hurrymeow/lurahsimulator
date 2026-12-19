@@ -122,6 +122,14 @@ describe('screen-only bot', () => {
     expect(score('wait', a, structuredClone(a)).verdict).toBe('wrong');
   });
 
+  it('passes over a new building that found no road-fed tile, and turns to the next name', () => {
+    setLang('en');
+    const screen = { goal: 'Goal: reach 55 residents', rows: ['★ 55 residents (have 52)', 'How: build Rumah for homes', 'Next step: PAUD attracts residents'] };
+    const cards = [card('PAUD'), card('Rumah', { owned: 20 })];
+    expect(decide(screen, cards, new Map(), new Set(), new Set())).toMatchObject({ kind: 'build', name: 'PAUD' });
+    expect(decide(screen, cards, new Map(), new Set(), new Set(['PAUD']))).toMatchObject({ kind: 'build', name: 'Rumah' });
+  });
+
   it('scores a wait the player could not afford as right', () => {
     const a = newGame(1);
     const b = structuredClone(a);
