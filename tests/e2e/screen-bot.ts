@@ -374,11 +374,11 @@ async function placeOnMap(page: Page, before: { strict: number[]; loose: number[
   // With a card in hand the tiles a road reaches glow far brighter than the other free ones (src/render/map.ts): a player
   // taps those first, nearest the partner piece or the middle. The rings stay as the fallback
   // (decisions/screen-bot-road-glow.md).
-  // A building that is no combo piece leaves the road-fed tiles round the map's middle (a fifth of its width, as tiles
-  // scale with it), where the Kantor RT stands, to the pieces the Combo book pairs with it: Rumahs there took Rapat Malam's only spots (decisions/screen-bot-road-glow.md).
+  // A building that is no combo piece leaves the road-fed tiles round the map's middle (0.3 of its width, as tiles
+  // scale with it; at 360px the Kantor RT stands about 40 px above the middle, and a fifth missed its upper corners), to the pieces the Combo book pairs with it: Rumahs there took Rapat Malam's only spots (decisions/screen-bot-road-glow.md).
   const lit = litSpots(await glowRatios(page), box)
     .map(([x, y]) => [x - cx, y - cy] as [number, number])
-    .filter(([x, y]) => piece || Math.hypot(x, y) > box.width * 0.2)
+    .filter(([x, y]) => piece || Math.hypot(x, y) > box.width * 0.3)
     .sort(byNear);
   if (process.env.SCREEN_BOT_LOG) console.log('road-fed spots', lit.length);
   spots.unshift(...lit);
@@ -411,7 +411,9 @@ async function placeOnMap(page: Page, before: { strict: number[]; loose: number[
     const [dx, dy] = i < tint.length ? tint[i] : spots[i - tint.length];
     if (!(await onMap(cx + dx, cy + dy))) continue;
     await page.mouse.click(cx + dx, cy + dy);
-    if (!looked) {
+    // Gold marks spots that join a combo: only a combo piece looks for it. At game second 0 a Rumah spent 32 taps on
+    // yellow pixels at the map's top edge (decisions/screen-bot-kantor-ring.md).
+    if (!looked && piece) {
       looked = true;
       // The building in hand now stands at the tapped tile, and its sprite can be yellow: gold there is not the tint.
       // The strict test first; under rain at night it finds no gold, and the loose one is tried.
