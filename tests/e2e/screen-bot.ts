@@ -164,7 +164,11 @@ export function decide(screen: Screen, cards: Card[], upgraded: ReadonlyMap<stri
   // lines: 37 more Pohon Rindang never formed Kafe Taman (decisions/screen-bot-roads.md).
   const pieceRows = screen.rows.filter(isPieces);
   const comboOf = (name: string): string | undefined => pieceRows.find((r) => entries(r).includes(name));
-  for (const name of seen) {
+  // A building that found no road-fed tile goes last: the ★ line's other names come first ("raise with Pos Ronda,
+  // Praktik Bidan or a Wacana"), so a Pos Ronda with no room and no upgrade does not take every round
+  // (decisions/screen-bot-next-name.md).
+  const roomy = [...seen.filter((n) => !full.has(n)), ...seen.filter((n) => full.has(n))];
+  for (const name of roomy) {
     const c = byName.get(name);
     if (!c || c.locked) continue;
     const row = comboOf(name);

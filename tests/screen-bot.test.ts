@@ -130,6 +130,14 @@ describe('screen-only bot', () => {
     expect(decide(screen, cards, new Map(), new Set(), new Set(['PAUD']))).toMatchObject({ kind: 'build', name: 'Rumah' });
   });
 
+  it('turns to the next named building when the first has no room', () => {
+    setLang('en');
+    const screen = { goal: 'Goal: reach 65', rows: ['★ of at least 65 (have 28)', 'How: raise with Pos Ronda, Praktik Bidan or a Wacana.'] };
+    const cards = [card('Pos Ronda', { owned: 1 }), card('Praktik Bidan', { owned: 1 })];
+    expect(decide(screen, cards, new Map(), new Set(), new Set())).toMatchObject({ kind: 'build', name: 'Pos Ronda' });
+    expect(decide(screen, cards, new Map(), new Set(), new Set(['Pos Ronda']))).toMatchObject({ kind: 'build', name: 'Praktik Bidan' });
+  });
+
   it('scores a wait the player could not afford as right', () => {
     const a = newGame(1);
     const b = structuredClone(a);
