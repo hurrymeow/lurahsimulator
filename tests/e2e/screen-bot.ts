@@ -346,8 +346,16 @@ const AGAIN_AFTER = 6;
 // one they own (a Rumah's teras and second floor add beds) instead of tapping the whole map again
 // (decisions/screen-bot-full-map.md).
 const mapFull = new Map<string, number>();
+// Road-fed free tiles the last placement saw (before any were set aside), and when a path was last laid.
+let roadFedLeft = Infinity;
+let lastRatios: number[] = [];
+let pathCooldown = 0;
+const LOW_ROAD = 15;
 export const forgetPlaces = (): void => {
   mapFull.clear();
+  roadFedLeft = Infinity;
+  lastRatios = [];
+  pathCooldown = 0;
   placedAt.clear();
   upgradedTo.clear();
   upgradedAt.clear();
@@ -376,11 +384,13 @@ async function placeOnMap(page: Page, before: { strict: number[]; loose: number[
   // (decisions/screen-bot-road-glow.md).
   // A building that is no combo piece leaves the road-fed tiles round the map's middle (0.3 of its width, as tiles
   // scale with it; at 360px the Kantor RT stands about 40 px above the middle, and a fifth missed its upper corners), to the pieces the Combo book pairs with it: Rumahs there took Rapat Malam's only spots (decisions/screen-bot-road-glow.md).
-  const lit = litSpots(await glowRatios(page), box)
+  lastRatios = await glowRatios(page);
+  const lit = litSpots(lastRatios, box)
     .map(([x, y]) => [x - cx, y - cy] as [number, number])
     .filter(([x, y]) => piece || Math.hypot(x, y) > box.width * 0.3)
     .sort(byNear);
   if (process.env.SCREEN_BOT_LOG) console.log('road-fed spots', lit.length);
+  roadFedLeft = litSpots(lastRatios, box).length;
   spots.unshift(...lit);
   // Tap the map, never the Place/Cancel float that sits under the last tile tried: a tap on its ✕ ended placing,
   // and from the 5th Rumah on every build failed that way (decisions/screen-bot-taps-float.md).
@@ -485,8 +495,68 @@ export async function act(page: Page, action: Action): Promise<boolean> {
   else builtAgain.set(k, n - 1);
   for (const [k, n] of mapFull) if (n <= 1) mapFull.delete(k);
   else mapFull.set(k, n - 1);
-  if (action.kind === 'build' && mapFull.has(action.name) && !action.piece) return upgradeOnMap(page, action.name);
+  if (pathCooldown > 0) pathCooldown--;
+  if (action.kind === 'build' && mapFull.has(action.name) && !action.piece) return (await upgradeOnMap(page, action.name)) || (await growRoad(page));
   if (action.kind === 'build') {
+    const built = await buildOne(page, action);
+    await growRoad(page);
+    return built;
+  }
+  return actOther(page, action);
+}
+
+/**
+ * When few road-fed tiles are left, a player lays a Jalan Setapak outward before buildings close the paths in: from the
+ * road-fed tile farthest from the map's middle, about three tiles further out (decisions/screen-bot-lay-path.md).
+ * Paths take two taps, a start and an end, then Place (src/app.ts tapPlacing).
+ */
+async function growRoad(page: Page): Promise<boolean> {
+  if (roadFedLeft >= LOW_ROAD || pathCooldown > 0) return false;
+  pathCooldown = 4;
+  const path = bName(allDefs().find((d) => d.id === 'jalan')!);
+  await closeSheet(page);
+  await tapPast(page, '#dock-build');
+  await page.locator('#sheet .build-row').first().waitFor();
+  const tabs = page.locator('#sheet .build-tabs .tab');
+  let card = page.locator('#sheet .build-row', { has: page.locator('.card-title strong', { hasText: path }) }).locator('.card-btn');
+  for (let i = 0; i < (await tabs.count()) && !(await card.count()); i++) {
+    await tabs.nth(i).click();
+    card = page.locator('#sheet .build-row', { has: page.locator('.card-title strong', { hasText: path }) }).locator('.card-btn');
+  }
+  if (!(await card.count())) {
+    await closeSheet(page);
+    return false;
+  }
+  await keepLight(page);
+  await card.first().click();
+  const box = (await page.locator('#map').boundingBox())!;
+  const cx = box.x + box.width / 2;
+  const cy = box.y + box.height / 2;
+  const onMap = (x: number, y: number): Promise<boolean> => page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.id === 'map', [x, y]);
+  const lit = litSpots(await glowRatios(page), box).sort((a, b) => Math.hypot(b[0] - cx, b[1] - cy) - Math.hypot(a[0] - cx, a[1] - cy));
+  if (process.env.SCREEN_BOT_LOG) console.log('lay path: road-fed spots', lit.length);
+  const step = box.width / 12; // about three tiles at the RT's zoom
+  for (const [ax, ay] of lit.slice(0, 6)) {
+    const d = Math.hypot(ax - cx, ay - cy) || 1;
+    const [bx, by] = [ax + ((ax - cx) / d) * step, ay + ((ay - cy) / d) * step];
+    if (!(await onMap(ax, ay)) || !(await onMap(bx, by))) continue;
+    await page.mouse.click(ax, ay);
+    await page.mouse.click(bx, by);
+    const ok = page.locator('#place-ok');
+    if ((await ok.isVisible()) && (await ok.isEnabled())) {
+      await ok.click({ timeout: 2000 }).catch(() => undefined);
+      if (process.env.SCREEN_BOT_LOG) console.log('lay path from', Math.round(ax - cx), Math.round(ay - cy));
+      await leavePlacing(page);
+      roadFedLeft = Infinity;
+      return true;
+    }
+  }
+  await leavePlacing(page);
+  return false;
+}
+
+async function buildOne(page: Page, action: Extract<Action, { kind: 'build' }>): Promise<boolean> {
+  {
     const tabs = page.locator('#sheet .build-tabs .tab');
     for (let i = 0; i < Math.max(await tabs.count(), 1); i++) {
       if (await tabs.count()) await tabs.nth(i).click();
@@ -516,6 +586,9 @@ export async function act(page: Page, action: Action): Promise<boolean> {
     }
     return false;
   }
+}
+
+async function actOther(page: Page, action: Action): Promise<boolean> {
   if (action.kind === 'upgrade') return upgradeOnMap(page, action.name);
   if (action.kind === 'sk') {
     await closeSheet(page);
