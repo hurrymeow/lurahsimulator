@@ -349,6 +349,7 @@ const mapFull = new Map<string, number>();
 // Road-fed free tiles the last placement saw (before any were set aside), and when a path was last laid.
 let roadFedLeft = Infinity;
 let lastRatios: number[] = [];
+let lastBox = { x: 0, y: 0, width: 0, height: 0 };
 let pathCooldown = 0;
 const LOW_ROAD = 15;
 export const forgetPlaces = (): void => {
@@ -385,6 +386,7 @@ async function placeOnMap(page: Page, before: { strict: number[]; loose: number[
   // A building that is no combo piece leaves the road-fed tiles round the map's middle (0.3 of its width, as tiles
   // scale with it; at 360px the Kantor RT stands about 40 px above the middle, and a fifth missed its upper corners), to the pieces the Combo book pairs with it: Rumahs there took Rapat Malam's only spots (decisions/screen-bot-road-glow.md).
   lastRatios = await glowRatios(page);
+  lastBox = box;
   const lit = litSpots(lastRatios, box)
     .map(([x, y]) => [x - cx, y - cy] as [number, number])
     .filter(([x, y]) => piece || Math.hypot(x, y) > box.width * 0.3)
@@ -527,13 +529,16 @@ async function growRoad(page: Page): Promise<boolean> {
     await closeSheet(page);
     return false;
   }
-  await keepLight(page);
+  // A path card lights no road-fed tiles (measured: 0 in 43 tries), so the tiles the last building's card lit are used.
+  const was = lastBox;
   await card.first().click();
   const box = (await page.locator('#map').boundingBox())!;
   const cx = box.x + box.width / 2;
   const cy = box.y + box.height / 2;
   const onMap = (x: number, y: number): Promise<boolean> => page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.id === 'map', [x, y]);
-  const lit = litSpots(await glowRatios(page), box).sort((a, b) => Math.hypot(b[0] - cx, b[1] - cy) - Math.hypot(a[0] - cx, a[1] - cy));
+  const lit = litSpots(lastRatios, was)
+    .map(([x, y]) => [x - (was.x + was.width / 2) + cx, y - (was.y + was.height / 2) + cy] as [number, number])
+    .sort((a, b) => Math.hypot(b[0] - cx, b[1] - cy) - Math.hypot(a[0] - cx, a[1] - cy));
   if (process.env.SCREEN_BOT_LOG) console.log('lay path: road-fed spots', lit.length);
   const step = box.width / 12; // about three tiles at the RT's zoom
   for (const [ax, ay] of lit.slice(0, 6)) {
