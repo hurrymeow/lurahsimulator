@@ -517,6 +517,9 @@ async function growRoad(page: Page): Promise<boolean> {
   pathCooldown = 4;
   const path = bName(allDefs().find((d) => d.id === 'jalan')!);
   await closeSheet(page);
+  // Build mode hides the dock: leave it first (a run timed out on a hidden Build button).
+  await leavePlacing(page);
+  if (!(await page.locator('#dock-build').isVisible())) return false;
   await tapPast(page, '#dock-build');
   await page.locator('#sheet .build-row').first().waitFor();
   const tabs = page.locator('#sheet .build-tabs .tab');
