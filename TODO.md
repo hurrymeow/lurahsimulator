@@ -74,6 +74,7 @@ Feel items from an agent playtest on 2026-11-25: RT by hand at 412px in id, then
   - Source: `decisions/screen-bot-road-glow.md` (Seen, not changed).
   - Seen again 2026-12-19: Urusan Surat ("Place side by side: Fotokopi dan ATK, Kantor RT") stalls the same way once the Pos Ronda holds the Kantor's corners. A 360-id screen-bot run waited on it for the whole second half (`decisions/screen-bot-full-map.md`, Seen, not changed).
   - Seen 2026-12-20: this stall now explains 2 of the last 7 360-id screen-bot runs, including Nightly 50174870691 (21 of 75). Six Rumahs in the first minute took the Kantor's road-fed corners, and the bot cannot anchor on a Kantor RT it never placed (`decisions/screen-bot-full-skip.md`).
+  - Seen 2026-12-24: Nightly 51465148698 (main at 7c42687) failed on Urusan Surat at 360-id, 60 of 98 checkpoints right with no RT 3★. The bot built Fotokopi dan ATK 9 times between minutes 5 and 19, none beside the Kantor RT, and waited 28 rounds. Each extra Fotokopi also costs cash, so a screen-bot cap on rebuilding the same piece would help the bot, but not a player.
   - **Waits on the owner:** change the start map, add a hint, or leave it as a lesson?
   - `open · — · — · done when:` the owner picks; then a player whose first Rumahs take the corners can still see how to form Rapat Malam.
 
