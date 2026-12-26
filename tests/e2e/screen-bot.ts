@@ -102,7 +102,7 @@ export async function readCards(page: Page): Promise<Card[]> {
 }
 
 /** Text only: what to do next, given what is on screen. Pure, so it is unit-tested. */
-export function decide(screen: Screen, cards: Card[], upgraded: ReadonlyMap<string, number> = upgradedTo, again: { has(key: string): boolean } = builtAgain, full: { has(name: string): boolean } = mapFull): Action {
+export function decide(screen: Screen, cards: Card[], upgraded: ReadonlyMap<string, number> = upgradedTo, again: { has(key: string): boolean } = builtAgain, full: { has(name: string): boolean } = mapFull, off: { has(name: string): boolean } = upgradeOff): Action {
   const all = [screen.goal, ...screen.rows];
   if (all.some((x) => x.includes(t('goal.short.sk')))) return { kind: 'sk', why: 'the goal line says accept your SK' };
   if (!screen.goal && !screen.rows.length) return { kind: 'cant-tell', why: 'no goal on screen' };
@@ -148,6 +148,8 @@ export function decide(screen: Screen, cards: Card[], upgraded: ReadonlyMap<stri
       const name = m?.[1];
       // Already upgraded that far: the pieces stand apart, so another piece goes beside it on the gold tint (below).
       if (name && (upgraded.get(name) ?? 1) >= Number(m![2])) continue;
+      // Its upgrade button was greyed out a moment ago ("Need … more", "Must be working first"): the player waits.
+      if (name && off.has(name)) return { kind: 'wait', why: `saving for: ${name}'s upgrade (the button was off)` };
       if (name && (byName.get(name)?.owned ?? 0) > 0) return { kind: 'upgrade', name, why: `the combo wants ${name} at a higher level` };
     }
   // A combo can want two of one building ("Place side by side: Wifi Tower, Wifi Tower"): owning fewer than the line
@@ -346,8 +348,13 @@ const AGAIN_AFTER = 6;
 // one they own (a Rumah's teras and second floor add beds) instead of tapping the whole map again
 // (decisions/screen-bot-full-map.md).
 const mapFull = new Map<string, number>();
+// An upgrade whose button read off (not enough cash, or still waiting for its permit): wait a few actions before tapping
+// it again, as a player who read the button would (decisions/screen-bot-upgrade-wait.md).
+const upgradeOff = new Map<string, number>();
+const OFF_FOR = 3;
 export const forgetPlaces = (): void => {
   mapFull.clear();
+  upgradeOff.clear();
   placedAt.clear();
   upgradedTo.clear();
   upgradedAt.clear();
@@ -485,6 +492,8 @@ export async function act(page: Page, action: Action): Promise<boolean> {
   else builtAgain.set(k, n - 1);
   for (const [k, n] of mapFull) if (n <= 1) mapFull.delete(k);
   else mapFull.set(k, n - 1);
+  for (const [k, n] of upgradeOff) if (n <= 1) upgradeOff.delete(k);
+  else upgradeOff.set(k, n - 1);
   if (action.kind === 'build' && mapFull.has(action.name) && !action.piece) return upgradeOnMap(page, action.name);
   if (action.kind === 'build') {
     const tabs = page.locator('#sheet .build-tabs .tab');
@@ -561,6 +570,7 @@ async function upgradeOnMap(page: Page, name: string): Promise<boolean> {
     }
     if (!(await up.first().isEnabled())) {
       log(`button ${(await up.count()) ? 'off' : 'missing'}: ${((await page.locator('#sheet .reason').allTextContents()).join(' | ') || (await page.locator('#sheet').innerText()).slice(0, 200)).replace(/\s+/g, ' ')}`);
+      upgradeOff.set(name, OFF_FOR);
       await closeSheet(page);
       return false;
     }

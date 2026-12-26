@@ -63,6 +63,15 @@ describe('screen-only bot', () => {
     }
   });
 
+  it('waits instead of tapping an upgrade whose button was just off', () => {
+    setLang('en');
+    const rows = [t('goal.how.residents'), t('goal.comboPieces', { pieces: `Kebun Sayur, ${t('combo.atLevel', { name: 'Warung Sembako', n: 2 })}` })];
+    const owned = [card('Rumah', { owned: 12 }), card('Kebun Sayur', { owned: 1 }), card('Warung Sembako', { owned: 1 })];
+    const off = new Set(['Warung Sembako']);
+    expect(decide({ goal: 'combo Sayur Segar', rows }, owned, new Map(), new Set(), new Set(), off)).toMatchObject({ kind: 'wait' });
+    expect(decide({ goal: 'combo Sayur Segar', rows }, owned, new Map(), new Set(), new Set(), new Set())).toMatchObject({ kind: 'upgrade', name: 'Warung Sembako' });
+  });
+
   it('builds another piece beside an already upgraded one instead of upgrading again', () => {
     setLang('en');
     const rows = [t('goal.how.residents'), t('goal.comboPieces', { pieces: `Kebun Sayur, ${t('combo.atLevel', { name: 'Warung Sembako', n: 2 })}` })];
