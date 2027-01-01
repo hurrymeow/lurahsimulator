@@ -362,7 +362,7 @@ export const forgetPlaces = (): void => {
   triedAgain.clear();
 };
 
-/** True when placed; 'full' when no tile on screen a road reaches takes the building (pieces also try a roadless one). */
+/** True when placed; 'full' when no tile on screen a road reaches takes the building. */
 async function placeOnMap(page: Page, before: { strict: number[]; loose: number[] }, name: string, near?: string, piece = false): Promise<boolean | 'full'> {
   const box = (await page.locator('#map').boundingBox())!;
   const cx = box.x + box.width / 2;
@@ -396,9 +396,6 @@ async function placeOnMap(page: Page, before: { strict: number[]; loose: number[
   // `act`), and the look for gold waits for the first tap, which also draws the building in hand.
   let tint: [number, number][] = [];
   let looked = false;
-  let roadless: [number, number] | null = null;
-  // Place shows only while its float is on screen; a card landing on top can hide it between the check and the tap.
-  const canPlace = async (): Promise<boolean> => (await ok.isVisible()) && (await ok.isEnabled());
   const placeHere = async (dx: number, dy: number): Promise<boolean> => {
     if (!(await ok.click({ timeout: 2000 }).then(() => true, () => false))) return false;
     placedAt.set(name, [...(placedAt.get(name) ?? []), [cx + dx, cy + dy]]);
@@ -440,26 +437,16 @@ async function placeOnMap(page: Page, before: { strict: number[]; loose: number[
     if (process.env.SCREEN_BOT_TAPS === name) console.log('tap', i < tint.length ? 'pre' : 'ring', Math.round(dx), Math.round(dy), JSON.stringify(now), (await page.locator('#place-info').innerText().catch(() => '')).replace(/\s+/g, ' '));
     if (now.ok) {
       // The bar warns when no path reaches the tile: the building would stand idle ("No road" on the map) and house no
-      // one. A player taps on for a spot without the warning, and keeps the first warned one in case none has a road.
-      if (now.warn) {
-        roadless ??= [dx, dy];
-        continue;
-      }
+      // one. A player taps on for a spot without the warning.
+      if (now.warn) continue;
       if (await placeHere(dx, dy)) return true;
     }
   }
-  // Only tiles no road reaches: a building that is no combo piece would stand idle there and house no one, so the player
-  // upgrades one they own instead (decisions/screen-bot-full-map.md).
-  if (roadless && !piece) {
-    await leavePlacing(page);
-    return 'full';
-  }
-  if (roadless && (await onMap(cx + roadless[0], cy + roadless[1]))) {
-    await page.mouse.click(cx + roadless[0], cy + roadless[1]);
-    if ((await canPlace()) && (await placeHere(roadless[0], roadless[1]))) return true;
-  }
+  // Only tiles no road reaches: the building would stand idle there, and an idle building joins no combo either (a combo
+  // counts working buildings only, src/sim/combos.ts), so a piece is no exception: the player places nothing
+  // (decisions/screen-bot-full-map.md, decisions/screen-bot-no-roadless-pieces.md).
   await leavePlacing(page);
-  return roadless ? false : 'full';
+  return 'full';
 }
 
 /**
